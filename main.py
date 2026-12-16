@@ -2,12 +2,15 @@ import sys
 from pathlib import Path
 import numpy as np
 from PIL import Image
-from PyQt6.QtWidgets import QApplication, QFileDialog, QMessageBox, QCheckBox, QComboBox, QColorDialog
+from PyQt6.QtWidgets import QApplication, QInputDialog, QFileDialog, QMessageBox, QCheckBox, QComboBox, QColorDialog
 from PyQt6.QtCore import QThread, QTimer, pyqtSignal
 from PyQt6.QtGui import QColor
 from halftone_ui import HalftoneUI
 from halftone_core import HalftoneProcessor
 import presets
+import vector_prep
+from simple import FABRICS, STYLES
+from sheet_ui import SheetDialog
 
 
 class RenderWorker(QThread):
@@ -52,6 +55,10 @@ class HalftoneApp:
         self.ui.btn_load_mask.clicked.connect(self.load_mask)
         self.ui.btn_garment_color.clicked.connect(self.pick_garment_color)
         self.ui.btn_save.clicked.connect(self.save_image)
+        self.ui.btn_vector.clicked.connect(self.export_vector)
+        self.ui.btn_sheet.clicked.connect(lambda: SheetDialog(self.ui).exec())
+        self.ui.combo_fabric.activated.connect(self.apply_simple)
+        self.ui.combo_style.activated.connect(self.apply_simple)
         for key, widget in self.ui.config_widgets.items():
             if key == 'background':
                 continue
@@ -67,6 +74,59 @@ class HalftoneApp:
         self.ui.btn_load_preset.clicked.connect(self.load_preset)
         self.ui.chk_show_knockout.toggled.connect(lambda *_: self.refresh_preview())
         self.update_controls()
+
+    def apply_simple(self, *_):
+        fabric = self.ui.combo_fabric.currentText()
+        if fabric == 'Camiseta de color' and not self.garment_knockout_color:
+            self.pick_garment_color()
+        config = dict(presets.DEFAULTS, **FABRICS[fabric])
+        config.update(STYLES[self.ui.combo_style.currentText()])
+        config.update(print_size_enabled=True, print_width_cm=self.ui.spin_width.value(),
+                      edge_only=self.ui.chk_edge_only.isChecked(), choke_px=self.ui.spin_choke.value(),
+                      garment_color=self.garment_knockout_color)
+        self.apply_config(config)
+
+    def update_quality(self):
+        if self.source_image is None:
+            return
+        dpi = self.source_image.width / (self.ui.spin_width.value() / 2.54)
+        if dpi >= 200:
+            text, color = f'Calidad del arte a este tamaño: buena ({dpi:.0f} DPI reales).', '#00ca8b'
+        elif dpi >= 150:
+            text, color = f'Calidad justa ({dpi:.0f} DPI reales). Mejor un arte más grande.', '#ffb84d'
+        else:
+            text, color = f'Arte muy pequeño ({dpi:.0f} DPI reales): saldrá borroso.', '#ff6b6b'
+        self.ui.lbl_quality.setText(text)
+        self.ui.lbl_quality.setStyleSheet(f'color: {color};')
+
+    def export_vector(self):
+        if self.source_image is None:
+            return
+        options = {'Limpio (colores originales)': None, 'Líneas gruesas': 'line',
+                   'Líneas onduladas': 'wave', 'Puntos gruesos': 'dot'}
+        choice, accepted = QInputDialog.getItem(self.ui, 'Exportar para Vector Magic', '¿Cómo lo quieres?',
+                                                list(options), 0, False)
+        if not accepted:
+            return
+        path, _ = QFileDialog.getSaveFileName(self.ui, 'Guardar', 'para_vector_magic.png', 'PNG (*.png)')
+        if not path:
+            return
+        if not path.lower().endswith('.png'):
+            path += '.png'
+        try:
+            settings = self.config()
+            shape = options[choice]
+            clean = vector_prep.clean(self.source_image, settings)
+            result = clean if shape is None else vector_prep.thick(self.source_image, settings, shape)
+            result.save(path)
+        except Exception as error:
+            QMessageBox.warning(self.ui, 'No se pudo exportar', str(error))
+            return
+        colors = '<br>'.join(f'<span style="background:{c}">&nbsp;&nbsp;&nbsp;&nbsp;</span> {c} ({p}%)'
+                             for c, p in vector_prep.palette(clean))
+        QMessageBox.information(self.ui, 'Listo para Vector Magic',
+                                'Guardado. En Vector Magic no agrandes la imagen. Si te pide colores, '
+                                'elige "custom colors" y usa estos:<br><br>' + colors)
 
     def on_garment_changed(self, *_):
         for view in (self.ui.image_view, self.ui.original_view):
@@ -161,7 +221,9 @@ class HalftoneApp:
         except Exception as error:
             QMessageBox.warning(self.ui, 'Cannot open design', str(error))
             return
+        first_load = self.source_image is None
         self.current_image_path, self.source_image = path, image
+        self.ui.btn_vector.setEnabled(True)
         self.ui.image_view.is_first_load = True
         self.ui.original_view.is_first_load = True
         self.ui.lbl_file.setText(Path(path).name)
@@ -177,7 +239,13 @@ class HalftoneApp:
                 widget.blockSignals(False)
         self.ui.update_image_display(image, image)
         self.processed_image = None
-        self.on_settings_changed()
+        if first_load:
+            self.ui.spin_width.blockSignals(True)
+            self.ui.spin_width.setValue(28)
+            self.ui.spin_width.blockSignals(False)
+            self.apply_simple()
+        else:
+            self.on_settings_changed()
 
     def load_mask(self):
         path, _ = QFileDialog.getOpenFileName(self.ui, 'Open Custom Shape', '',
@@ -213,6 +281,7 @@ class HalftoneApp:
             self.ui.combo_preset.setCurrentIndex(0)
             self.ui.combo_preset.blockSignals(False)
         self.update_controls()
+        self.update_quality()
         self.revision += 1
         if self.worker is not None:
             self.worker.requestInterruption()
@@ -255,7 +324,7 @@ class HalftoneApp:
                           ('black_tolerance', 'Black tolerance'), ('white_tolerance', 'White tolerance'),
                           ('garment_tolerance', 'Garment tolerance'),
                           ('haze_threshold', 'Haze threshold'),
-                          ('shadow_boost', 'Shadow boost')]:
+                          ('shadow_boost', 'Shadow boost'), ('tone_floor', 'Shadow dots')]:
             self.ui.slider_titles[key].setText(f'{text}: {self.ui.config_widgets[key].value()}%')
         self.ui.slider_glow.setEnabled(self.ui.chk_glow.isChecked())
         self.ui.slider_highlights.setEnabled(self.ui.chk_highlights.isChecked())
@@ -289,6 +358,8 @@ class HalftoneApp:
                     garment_color=self.garment_knockout_color,
                     garment_tolerance=self.ui.slider_garment_tolerance.value(),
                     custom_mask_path=self.custom_mask_path,
+                    edge_only=config['edge_only'], choke_px=config['choke_px'],
+                    tone_floor=config['tone_floor'], tone_invert=config['tone_invert'],
                     antialias=self.ui.chk_antialias.isChecked(),
                     min_dot_px=config['min_dot_px'],
                     halftone_entire=config['halftone_entire'],
@@ -341,7 +412,7 @@ class HalftoneApp:
                   if enabled]
         protections = f" · Protected: {', '.join(active)}" if active else ''
         self.ui.lbl_render_status.setText(
-            f'{result.width} × {result.height} px · {dpi_text} · Coverage reduction: {change:.1f}% (estimate){protections}')
+            f'{result.width} × {result.height} px · {dpi_text} · Tinta ahorrada: {change:.0f}% aprox.{protections}')
         self.ui.btn_save.setEnabled(True)
 
     def worker_finished(self):

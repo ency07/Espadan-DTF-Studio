@@ -12,6 +12,11 @@ class PatternLibrary:
         return np.sin(x)
 
     @staticmethod
+    def wave(x, y):
+        # Engraving-style lines that undulate along their length.
+        return np.sin(x + 1.2 * np.sin(y / 4.0))
+
+    @staticmethod
     def square(x, y):
         
         return np.sin(x) * np.cos(y)
@@ -29,9 +34,9 @@ class PatternLibrary:
     @staticmethod
     def euclidean(x, y):
         
-        return np.sqrt(np.sin(x) ** 2 + np.cos(y) ** 2)
+        return np.sqrt(np.sin(x) ** 2 + np.cos(y) ** 2) * np.sqrt(2) - 1
 
     @staticmethod
     def ellipse(x, y):
         
-        return np.sqrt(np.sin(x) ** 2 + (np.cos(y) * 0.5) ** 2)
+        return np.sqrt(np.sin(x) ** 2 + (np.cos(y) * 0.5) ** 2) * 2 / np.sqrt(1.25) - 1

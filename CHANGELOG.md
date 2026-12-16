@@ -1,5 +1,14 @@
 # Changelog — Espadan DTF Studio Pro Edition
 
+## 0.006 — Acabado, salida para Vector Magic y hoja de film
+
+- Corregido: la limpieza de puntos borraba partes del diseño cada 256 filas y era muy lenta.
+- Corregido: las formas `euclidean` y `ellipse` dejaban el diseño casi vacío.
+- Nuevo panel "Paso a paso": prenda, estilo y tamaño. Lo demás queda en "Ajustes avanzados".
+- Nuevo: quitar solo el fondo, recortar borde (0–3 px), grabado de líneas y ondulado.
+- Nuevo: exportar para Vector Magic (limpio o trama gruesa) con lista de colores.
+- Nuevo: hoja de film con acomodo automático, costo y precio sugerido.
+
 ## 0.005 — Changes since 0.001
 
 Recorded: **2026-11-01**

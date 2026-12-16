@@ -10,49 +10,77 @@ class HalftoneProcessor:
         return t * t * (3 - 2 * t)
 
     @staticmethod
+    def _label_runs(mask):
+        """4-connected labelling over horizontal runs; fast without extra packages.
+
+        Returns (run_start, run_length, label) with one entry per run of True pixels,
+        where start is an index into the flattened image.
+        """
+        h, w = mask.shape
+        padded = np.zeros((h, w + 2), dtype=np.int8)
+        padded[:, 1:-1] = mask
+        edges = np.diff(padded, axis=1)
+        rows, first = np.nonzero(edges == 1)
+        _, end = np.nonzero(edges == -1)
+        starts = rows.astype(np.int64) * w + first
+        lengths = end - first
+        label = np.arange(len(starts))
+        if len(starts) == 0:
+            return starts, lengths, label
+        ids = np.full(h * w, -1, dtype=np.int64)
+        ids[mask.ravel()] = np.repeat(label, lengths)
+        ids = ids.reshape(h, w)
+        both = mask[:-1] & mask[1:]
+        a, b = ids[:-1][both], ids[1:][both]
+        if len(a):
+            keep = np.ones(len(a), dtype=bool)
+            keep[1:] = (a[1:] != a[:-1]) | (b[1:] != b[:-1])
+            a, b = a[keep], b[keep]
+        while len(a):
+            low = np.minimum(label[a], label[b])
+            np.minimum.at(label, label[a], low)
+            np.minimum.at(label, label[b], low)
+            while True:
+                jumped = label[label]
+                if np.array_equal(jumped, label):
+                    break
+                label = jumped
+            pending = label[a] != label[b]
+            a, b = a[pending], b[pending]
+        return starts, lengths, label
+
+    @staticmethod
+    def _select_pixels(shape, starts, lengths, chosen):
+        """Boolean image with the pixels of the chosen runs."""
+        marks = np.zeros(shape[0] * shape[1] + 1, dtype=np.int8)
+        np.add.at(marks, starts[chosen], 1)
+        np.add.at(marks, starts[chosen] + lengths[chosen], -1)
+        return np.cumsum(marks[:-1], dtype=np.int8).reshape(shape) > 0
+
+    @staticmethod
     def _remove_small_components(arr, min_area):
         """Zero connected components (4-connectivity) whose area < min_area."""
-        mask = arr > 0
-        if not mask.any():
+        starts, lengths, label = HalftoneProcessor._label_runs(arr > 0)
+        if len(starts) == 0:
             return arr
-        h, w = mask.shape
-        parent = np.arange(h * w, dtype=np.int32)
-
-        def find(x):
-            root = x
-            while parent[root] != root:
-                root = parent[root]
-            while parent[x] != root:
-                parent[x], x = root, parent[x]
-            return root
-
-        # Union right neighbors.
-        ys, xs = np.where(mask[:, :-1] & mask[:, 1:])
-        for y, x in zip(ys.tolist(), xs.tolist()):
-            a = y * w + x
-            b = a + 1
-            ra, rb = find(a), find(b)
-            if ra != rb:
-                parent[ra] = rb
-        # Union down neighbors.
-        ys, xs = np.where(mask[:-1, :] & mask[1:, :])
-        for y, x in zip(ys.tolist(), xs.tolist()):
-            a = y * w + x
-            b = a + w
-            ra, rb = find(a), find(b)
-            if ra != rb:
-                parent[ra] = rb
-
-        flat_idx = np.where(mask.ravel())[0]
-        roots = np.array([find(i) for i in flat_idx.tolist()], dtype=np.int32)
-        unique, counts = np.unique(roots, return_counts=True)
-        small = set(unique[counts < min_area].tolist())
-        if small:
-            remove = np.isin(roots, list(small))
-            flat = arr.ravel()
-            flat[flat_idx[remove]] = 0
-            arr[:] = flat.reshape(h, w)
+        area = np.bincount(label, weights=lengths, minlength=len(label))
+        small = area[label] < min_area
+        if small.any():
+            arr[HalftoneProcessor._select_pixels(arr.shape, starts, lengths, small)] = 0
         return arr
+
+    @staticmethod
+    def connected_to_border(mask):
+        """Keep only the parts of mask that touch the edge of the image."""
+        h, w = mask.shape
+        starts, lengths, label = HalftoneProcessor._label_runs(mask)
+        if len(starts) == 0:
+            return mask.copy()
+        row, col = starts // w, starts % w
+        touches = (row == 0) | (row == h - 1) | (col == 0) | (col + lengths == w)
+        outer = np.zeros(len(label), dtype=bool)
+        outer[label[touches]] = True
+        return HalftoneProcessor._select_pixels(mask.shape, starts, lengths, outer[label])
 
     @staticmethod
     def detail_mask(image, radius):
@@ -79,24 +107,9 @@ class HalftoneProcessor:
     @staticmethod
     def _floyd_steinberg(tone):
         """1-bit Floyd-Steinberg dithering over a 2D tone array (0-1)."""
-        arr = np.clip(tone.astype(np.float64), 0.0, 1.0)
-        h, w = arr.shape
-        out = np.zeros((h, w), dtype=np.float32)
-        for y in range(h):
-            for x in range(w):
-                old = arr[y, x]
-                new = 1.0 if old > 0.5 else 0.0
-                out[y, x] = new
-                err = old - new
-                if x + 1 < w:
-                    arr[y, x + 1] += err * 7 / 16
-                if y + 1 < h:
-                    if x > 0:
-                        arr[y + 1, x - 1] += err * 3 / 16
-                    arr[y + 1, x] += err * 5 / 16
-                    if x + 1 < w:
-                        arr[y + 1, x + 1] += err * 1 / 16
-        return out
+        levels = np.rint(np.clip(tone, 0.0, 1.0) * 255).astype(np.uint8)
+        bits = Image.fromarray(levels).convert('1', dither=Image.Dither.FLOYDSTEINBERG)
+        return np.asarray(bits, dtype=np.float32)
 
     @staticmethod
     def _bayer_matrix(order):
@@ -129,6 +142,7 @@ class HalftoneProcessor:
                       white_tolerance=30, knockout_garment=False, garment_color=None,
                       garment_tolerance=30, clean_haze=False, haze_threshold=20, shadow_boost=0, min_dot_px=1,
                       halftone_entire=False, dither_method=None,
+                      edge_only=False, choke_px=0, tone_floor=0, tone_invert=False,
                       ink_reduction=0, reduction_target='all',
                       preserve_glow=False, protect_highlights=False, protect_details=False,
                       glow_strength=75, highlight_strength=70, detail_strength=85,
@@ -153,7 +167,7 @@ class HalftoneProcessor:
             raise ValueError('Output DPI must be between 72 and 1200.')
         if reduction_target not in ('all', 'black', 'white', 'both'):
             raise ValueError('Unknown reduction target.')
-        if shape_name not in ('dot', 'line', 'square', 'cross', 'diamond', 'euclidean', 'ellipse', 'custom'):
+        if shape_name not in ('dot', 'line', 'square', 'cross', 'diamond', 'euclidean', 'ellipse', 'wave', 'custom'):
             raise ValueError('Unknown pattern shape.')
         if shape_name == 'custom' and not custom_mask_path:
             raise ValueError('Load a custom mask before selecting custom shape.')
@@ -173,6 +187,10 @@ class HalftoneProcessor:
             raise ValueError('halftone_entire must be true or false.')
         if dither_method is not None and dither_method not in ('floyd-steinberg', 'bayer'):
             raise ValueError('Unknown dithering method.')
+        if choke_px not in (0, 1, 2, 3):
+            raise ValueError('Edge trim must be 0 to 3 pixels.')
+        if not np.isfinite(tone_floor) or not 0 <= tone_floor <= 100:
+            raise ValueError('Tone floor must be between 0 and 100.')
         image = (image_path.copy() if isinstance(image_path, Image.Image)
                  else HalftoneProcessor.load_image(image_path))
         if cancelled is not None and cancelled():
@@ -216,6 +234,24 @@ class HalftoneProcessor:
         theta = np.radians(angle)
         cosine, sine = np.cos(theta), np.sin(theta)
         x = np.arange(w, dtype=np.float32)[None, :]
+        # Edge-only removal: a matching pixel counts only if it reaches the border.
+        outer_black = outer_white = outer_garment = None
+        if edge_only:
+            rgb8 = source[:, :, :3]
+            if knockout_black:
+                outer_black = HalftoneProcessor.connected_to_border(
+                    (rgb8.max(axis=2) < black_tolerance * 2.55) | (source[:, :, 3] == 0))
+            if knockout_white:
+                outer_white = HalftoneProcessor.connected_to_border(
+                    (rgb8.min(axis=2) > 255 - white_tolerance * 2.55) | (source[:, :, 3] == 0))
+            if knockout_garment and garment_rgb is not None:
+                near = np.empty((h, w), dtype=bool)
+                limit = (garment_tolerance * 2.55) ** 2 * 3
+                for start in range(0, h, 256):
+                    diff = rgb8[start:start + 256].astype(np.float32) - np.asarray(garment_rgb, np.float32)
+                    near[start:start + 256] = (diff ** 2).sum(axis=2) < limit
+                outer_garment = HalftoneProcessor.connected_to_border(near | (source[:, :, 3] == 0))
+        shape_left = np.zeros((h, w), dtype=np.uint8) if choke_px else None
         for start in range(0, h, 256):
             if cancelled is not None and cancelled():
                 raise InterruptedError('Render cancelled.')
@@ -227,7 +263,10 @@ class HalftoneProcessor:
             light = (rgb[:, :, 0] * .299 + rgb[:, :, 1] * .587 + rgb[:, :, 2] * .114) / 255
             if halftone_entire:
                 opaque = original_alpha >= 0.999
-                alpha = np.where(opaque, light, alpha)
+                floor = tone_floor / 100
+                value = 1 - light if tone_invert else light
+                lifted = np.where(value > .06, floor + (1 - floor) * value, value)
+                alpha = np.where(opaque, lifted, alpha)
             highlight = HalftoneProcessor.smoothstep(.65, .95, light)
             chroma = (rgb.max(axis=2) - rgb.min(axis=2)) / 255
             # Colored dark halos and existing soft-alpha edges are likely glow regions.
@@ -249,12 +288,25 @@ class HalftoneProcessor:
                 scale = max(1.0, garment_tolerance * 2.55 * np.sqrt(3.0))
                 garment_match = 1 - np.clip(dist / scale, 0, 1)
                 garment_match *= 1 - glow
+            if outer_black is not None:
+                black_match = black_match * outer_black[start:stop]
+            if outer_white is not None:
+                white_match = white_match * outer_white[start:stop]
+            if outer_garment is not None:
+                garment_match = garment_match * outer_garment[start:stop]
             if knockout_black:
                 alpha *= 1 - black_match
             if knockout_white:
                 alpha *= 1 - white_match
             if knockout_garment and garment_rgb is not None:
                 alpha *= 1 - garment_match
+            if shape_left is not None:
+                kept = original_alpha > 0
+                for enabled, match in ((knockout_black, black_match), (knockout_white, white_match),
+                                       (knockout_garment, garment_match)):
+                    if enabled:
+                        kept &= match < .5
+                shape_left[start:stop] = kept * 255
             weights = {'all': 1, 'black': black_match, 'white': white_match,
                        'both': np.maximum(black_match, white_match)}
             protection = np.maximum(glow, highlight * highlight_strength / 100 if protect_highlights else 0)
@@ -317,10 +369,14 @@ class HalftoneProcessor:
                 factor = 1.0 + (shadow_boost / 100.0) * (1.0 - light)
                 strip_rgb = strip_rgb * np.where(boost_mask[:, :, None], factor[:, :, None], 1.0)
                 output[start:stop, :, :3] = np.clip(strip_rgb, 0, 255).astype(np.uint8)
-            if min_dot_px and min_dot_px >= 2:
-                alpha_slice = output[start:stop, :, 3].copy()
-                HalftoneProcessor._remove_small_components(alpha_slice, min_dot_px * min_dot_px)
-                output[start:stop, :, 3] = alpha_slice
+        if shape_left is not None:
+            # Trim the silhouette only: dots inside the design keep their size.
+            trimmed = Image.fromarray(shape_left)
+            for _ in range(choke_px):
+                trimmed = trimmed.filter(ImageFilter.MinFilter(3))
+            output[:, :, 3][np.asarray(trimmed) == 0] = 0
+        if min_dot_px and min_dot_px >= 2:
+            HalftoneProcessor._remove_small_components(output[:, :, 3], min_dot_px * min_dot_px)
         result = Image.fromarray(output)
         if clean_haze:
             alpha_arr = np.asarray(result.getchannel('A'), dtype=np.float32)

@@ -10,8 +10,9 @@ from PIL.ImageQt import ImageQt
 from PIL import Image
 from presets import DEFAULTS, BUILTINS
 import style
+from simple import FABRICS, STYLES
 
-VERSION = '0.005'
+VERSION = '0.006'
 
 
 class StudioCheckBox(QCheckBox):
@@ -113,9 +114,10 @@ class ZoomableView(QGraphicsView):
             super().drawBackground(painter, rect)
 
     def set_image(self, pixmap):
+        resized = self.pixmap_item.pixmap().size() != pixmap.size()
         self.pixmap_item.setPixmap(pixmap)
         self.scene.setSceneRect(self.pixmap_item.boundingRect())
-        if self.is_first_load:
+        if self.is_first_load or resized:
             self.fit_image()
             self.is_first_load = False
 
@@ -223,16 +225,23 @@ class HalftoneUI(QWidget):
         title = QLabel('ESPADAN  /  DTF STUDIO')
         title.setObjectName('brand')
         brand.addWidget(title)
-        brand.addWidget(self.note('Less coverage. More detail.'))
+        brand.addWidget(self.note('Menos tinta. Más detalle.'))
         header.addLayout(brand)
         header.addStretch()
-        self.btn_load = QPushButton('Open design')
+        self.btn_load = QPushButton('Abrir arte')
         self.btn_load.setToolTip('Open a design (PNG, JPG, or TIFF).')
-        self.btn_save = QPushButton('Export PNG')
+        self.btn_save = QPushButton('Exportar para imprimir')
         self.btn_save.setToolTip('Export the result as PNG or TIFF (auto-detected by extension).')
         self.btn_save.setObjectName('primary')
         self.btn_save.setEnabled(False)
+        self.btn_vector = QPushButton('Exportar para Vector Magic')
+        self.btn_vector.setToolTip('Guarda el arte sin fondo y sin trama fina, listo para vectorizar.')
+        self.btn_vector.setEnabled(False)
+        self.btn_sheet = QPushButton('Hoja y costos')
+        self.btn_sheet.setToolTip('Acomoda varios diseños en el film y calcula cuánto cuesta.')
         header.addWidget(self.btn_load)
+        header.addWidget(self.btn_sheet)
+        header.addWidget(self.btn_vector)
         header.addWidget(self.btn_save)
         root.addLayout(header)
         body = QHBoxLayout()
@@ -253,7 +262,22 @@ class HalftoneUI(QWidget):
         sidebar_column_layout.addWidget(scroll, 1)
         body.addWidget(sidebar_column)
 
-        preset_layout = self.group('01  /  START WITH A PRESET', sidebar_layout)
+        self.init_simple(sidebar_layout)
+
+        self.btn_advanced = QToolButton()
+        self.btn_advanced.setText('Ajustes avanzados')
+        self.btn_advanced.setCheckable(True)
+        self.btn_advanced.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.btn_advanced.setArrowType(Qt.ArrowType.RightArrow)
+        self.btn_advanced.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        sidebar_layout.addWidget(self.btn_advanced)
+        self.advanced_box = QWidget()
+        advanced_layout = QVBoxLayout(self.advanced_box)
+        advanced_layout.setContentsMargins(0, 0, 0, 0)
+        sidebar_layout.addWidget(self.advanced_box)
+        self.advanced_box.hide()
+        self.btn_advanced.toggled.connect(self.toggle_advanced)
+        preset_layout = self.group('01  /  START WITH A PRESET', advanced_layout)
         self.combo_preset = StudioComboBox()
         self.combo_preset.addItem('Custom settings', None)
         for name in BUILTINS:
@@ -269,7 +293,7 @@ class HalftoneUI(QWidget):
         preset_row.addWidget(self.btn_load_preset)
         preset_layout.addLayout(preset_row)
 
-        coverage = self.group('02  /  PRINT COVERAGE', sidebar_layout)
+        coverage = self.group('02  /  PRINT COVERAGE', advanced_layout)
         self.slider_reduction, self.lbl_reduction = self.slider(
             'ink_reduction', 'Ink reduction', coverage,
             'Reduce overall print coverage. 0% = no change; 100% = remove all coverage. '
@@ -301,7 +325,7 @@ class HalftoneUI(QWidget):
             'How close a pixel must be to the garment color to remove it. Lower = precise; '
             'higher = removes more similar colors.')
 
-        protection = self.group('03  /  KEEP THE DETAILS', sidebar_layout)
+        protection = self.group('03  /  KEEP THE DETAILS', advanced_layout)
         self.chk_glow = self.check('preserve_glow', 'Preserve glow / soft edges', protection,
                                   'Protect colored dark halos and existing soft alpha transitions. Automatic estimate.')
         self.chk_highlights = self.check('protect_highlights', 'Protect bright highlights', protection,
@@ -309,17 +333,8 @@ class HalftoneUI(QWidget):
         self.chk_details = self.check('protect_details', 'Protect fine text / lines', protection,
                                      'Use local contrast and stroke width to protect fine details. Not text recognition.')
 
-        self.btn_advanced = QToolButton()
-        self.btn_advanced.setText('Advanced settings')
-        self.btn_advanced.setCheckable(True)
-        self.btn_advanced.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
-        self.btn_advanced.setArrowType(Qt.ArrowType.RightArrow)
-        self.btn_advanced.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        sidebar_layout.addWidget(self.btn_advanced)
         self.advanced_panel = QTabWidget()
-        sidebar_layout.addWidget(self.advanced_panel)
-        self.advanced_panel.hide()
-        self.btn_advanced.toggled.connect(self.toggle_advanced)
+        advanced_layout.addWidget(self.advanced_panel)
         self.init_advanced()
         sidebar_layout.addStretch()
         self.btn_about = QPushButton(f'About / Support · {VERSION}')
@@ -340,19 +355,19 @@ class HalftoneUI(QWidget):
         self.lbl_file.setMaximumWidth(300)
         toolbar.addWidget(self.lbl_file, 1)
         self.combo_garment = self.register('background', StudioComboBox())
-        for name, value in [('Black', '#000000'), ('White', '#ffffff'), ('Transparent', 'transparent')]:
+        for name, value in [('Fondo negro', '#000000'), ('Fondo blanco', '#ffffff'), ('Sin fondo', 'transparent')]:
             self.combo_garment.addItem(name, value)
         self.combo_garment.setCurrentIndex(2)
         self.combo_garment.setToolTip('Preview background only. Export stays transparent.')
         toolbar.addWidget(self.combo_garment)
-        self.btn_compare = QPushButton('Before / After')
+        self.btn_compare = QPushButton('Antes / Después')
         self.btn_compare.setCheckable(True)
         self.btn_compare.setToolTip('Toggle side-by-side Before/After comparison.')
         toolbar.addWidget(self.btn_compare)
-        self.chk_show_knockout = QCheckBox('Show knockout mask')
+        self.chk_show_knockout = QCheckBox('Ver lo borrado')
         self.chk_show_knockout.setToolTip('Highlight removed (knocked-out) areas in red on the preview.')
         toolbar.addWidget(self.chk_show_knockout)
-        self.btn_fit = QPushButton('Fit')
+        self.btn_fit = QPushButton('Ajustar')
         self.btn_fit.setToolTip('Fit the image to the view.')
         self.btn_actual = QPushButton('100%')
         self.btn_actual.setToolTip('Zoom to 100% (actual pixels).')
@@ -372,7 +387,7 @@ class HalftoneUI(QWidget):
         result_panel = QWidget()
         result_layout = QVBoxLayout(result_panel)
         result_layout.setContentsMargins(0, 0, 0, 0)
-        result_layout.addWidget(self.note('PRINT PREVIEW'))
+        result_layout.addWidget(self.note('ASÍ SE IMPRIME'))
         self.image_view = ZoomableView()
         result_layout.addWidget(self.image_view, 1)
         views.addWidget(result_panel, 1)
@@ -388,12 +403,32 @@ class HalftoneUI(QWidget):
             view.set_preview_background('transparent')
             view.view_changed.connect(self.sync_views)
 
+    def init_simple(self, parent_layout):
+        layout = self.group('PASO A PASO', parent_layout)
+        layout.addWidget(QLabel('1. ¿Dónde se imprime?'))
+        self.combo_fabric = StudioComboBox()
+        self.combo_fabric.addItems(list(FABRICS))
+        layout.addWidget(self.combo_fabric)
+        self.chk_edge_only = self.check('edge_only', 'Quitar solo el fondo', layout,
+                                        'Conserva ese mismo color cuando está dentro del dibujo.')
+        layout.addWidget(QLabel('2. ¿Qué estilo?'))
+        self.combo_style = StudioComboBox()
+        self.combo_style.addItems(list(STYLES))
+        layout.addWidget(self.combo_style)
+        layout.addWidget(QLabel('3. ¿De qué tamaño?'))
+        self.size_layout = QVBoxLayout()
+        layout.addLayout(self.size_layout)
+        self.spin_choke = self.spin('choke_px', 'Recortar borde (quita halo)', 0, 3, layout, ' px',
+                                    tooltip='Come 1 a 3 px del contorno. Ojo: las líneas muy finas pueden desaparecer.')
+        self.lbl_quality = self.note('Abre un arte para empezar.')
+        layout.addWidget(self.lbl_quality)
+
     def init_advanced(self):
         pattern = QWidget()
         layout = QVBoxLayout(pattern)
         layout.setSpacing(10)
         self.combo_shape = self.register('shape_name', StudioComboBox())
-        self.combo_shape.addItems(['dot', 'line', 'square', 'cross', 'diamond', 'euclidean', 'ellipse', 'custom'])
+        self.combo_shape.addItems(['dot', 'line', 'square', 'cross', 'diamond', 'euclidean', 'ellipse', 'wave', 'custom'])
         self.combo_shape.setToolTip('Halftone dot shape: dot, line, square, cross, diamond, euclidean, ellipse, or a custom mask.')
         layout.addWidget(QLabel('Pattern shape'))
         layout.addWidget(self.combo_shape)
@@ -428,6 +463,11 @@ class HalftoneUI(QWidget):
                                              'Apply halftone to solid areas too, for a softer feel.')
         self.spin_min_dot = self.spin('min_dot_px', 'Minimum dot size', 1, 15, layout, ' px',
                                       tooltip='Remove dots smaller than this (in pixels). 1 = no filter.')
+        self.slider_floor, _ = self.slider(
+            'tone_floor', 'Shadow dots', layout,
+            'Minimum coverage in dark areas when the entire design is screened.')
+        self.chk_invert = self.check('tone_invert', 'Screen for light fabric', layout,
+                                     'Dark areas get the biggest dots (white garments).')
         self.slider_tolerance, _ = self.slider(
             'black_tolerance', 'Black tolerance', layout,
             'How close a pixel must be to black to be knocked out. Lower = only exact black; higher = removes near-black.')
@@ -445,7 +485,7 @@ class HalftoneUI(QWidget):
         layout = QVBoxLayout(printing)
         self.chk_print_size = self.check('print_size_enabled', 'Set physical print size', layout,
                                          'Set physical print width and DPI (aspect ratio preserved).')
-        self.spin_width = self.spin('print_width_cm', 'Width', .1, 200, layout, ' cm', 2,
+        self.spin_width = self.spin('print_width_cm', 'Ancho impreso', .1, 200, self.size_layout, ' cm', 1,
                                     tooltip='Physical print width in centimeters.')
         self.spin_dpi = self.spin('output_dpi', 'Output resolution', 72, 1200, layout, ' DPI',
                                   tooltip='Output resolution in dots per inch.')
@@ -489,7 +529,7 @@ class HalftoneUI(QWidget):
         self.advanced_panel.addTab(tones, 'Protection')
 
     def toggle_advanced(self, checked):
-        self.advanced_panel.setVisible(checked)
+        self.advanced_box.setVisible(checked)
         self.btn_advanced.setArrowType(Qt.ArrowType.DownArrow if checked else Qt.ArrowType.RightArrow)
 
     def toggle_compare(self, checked):
