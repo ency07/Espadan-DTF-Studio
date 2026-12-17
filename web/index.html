@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Espadan DTF Studio</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><h1>Espadan DTF Studio</h1><p id="status" role="status">Cargando el motor… la primera vez tarda un poco.</p></header>
+<main>
+  <section class="panel">
+    <h2>1. Tu arte</h2>
+    <label class="file">Abrir arte<input id="art" type="file" accept="image/png,image/jpeg,image/webp,image/tiff" disabled></label>
+    <p id="file-info" class="hint">PNG o JPG. La imagen no sale de tu equipo.</p>
+
+    <h2>2. Camiseta</h2>
+    <label>Color de la camiseta<select id="fabric">
+      <option>Camiseta negra</option><option>Camiseta blanca</option>
+      <option>Camiseta de color</option><option>No quitar ningún color</option></select></label>
+    <label id="color-row" hidden>Elige el color<input id="color" type="color" value="#1f3a5f"></label>
+    <label class="check"><input id="edge" type="checkbox" checked> Quitar solo el fondo (lo de afuera)</label>
+
+    <h2>3. Acabado</h2>
+    <label>Estilo<select id="style">
+      <option>Sólido limpio</option><option>Semitono suave</option><option>Grabado de líneas</option>
+      <option>Grabado ondulado</option><option>Puntos gruesos</option></select></label>
+    <label>Ancho del estampado (cm)<input id="width" type="number" min="3" max="60" value="28" inputmode="decimal"></label>
+    <label>Recortar borde (evita halos)<select id="choke"><option value="0">No</option><option value="1" selected>Un poco</option><option value="2">Medio</option><option value="3">Bastante</option></select></label>
+    <p id="quality" class="hint"></p>
+  </section>
+
+  <section class="panel view">
+    <div id="stage"><p class="hint">Abre un arte para verlo aquí.</p><img id="preview" alt="Vista previa del estampado" hidden></div>
+    <label class="check"><input id="zoom" type="checkbox"> Ver de cerca</label>
+    <p class="hint">La vista previa es rápida y aproximada. El archivo que descargas sale a 300 DPI.</p>
+    <div class="actions">
+      <button id="print" class="primary" disabled>Descargar para imprimir</button>
+    </div>
+  </section>
+
+  <details class="panel wide"><summary>Para Vector Magic</summary>
+    <label>¿Cómo lo quieres?<select id="shape"><option value="">Limpio (colores originales)</option><option value="line">Líneas gruesas</option><option value="wave">Líneas onduladas</option><option value="dot">Puntos gruesos</option></select></label>
+    <button id="vector" disabled>Descargar para Vector Magic</button>
+    <div id="palette"></div>
+  </details>
+
+  <details class="panel wide"><summary>Hoja de film y costos</summary>
+    <label class="file">Agregar diseños ya preparados<input id="designs" type="file" accept="image/png,image/tiff" multiple disabled></label>
+    <ul id="list"></ul>
+    <div class="grid">
+      <label>Ancho útil del film (cm)<input id="film" type="number" value="58" min="10" max="200"></label>
+      <label>Largo máximo por hoja (cm)<input id="length" type="number" value="100" min="20" max="300"></label>
+      <label>Separación (mm)<input id="gap" type="number" value="5" min="0" max="50"></label>
+      <label>Precio por metro (COP)<input id="price" type="number" value="10000" min="0"></label>
+      <label>Margen de ganancia (%)<input id="margin" type="number" value="50" min="0"></label>
+    </div>
+    <label class="check"><input id="mirror" type="checkbox"> Exportar en espejo (solo si la maquila lo pide)</label>
+    <div class="actions"><button id="quote" disabled>Calcular</button><button id="sheets" disabled>Descargar hojas</button></div>
+    <div id="summary"></div>
+  </details>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

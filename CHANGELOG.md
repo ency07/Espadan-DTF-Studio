@@ -1,5 +1,9 @@
 # Changelog — Espadan DTF Studio Pro Edition
 
+## Versión web
+
+- El mismo motor corre dentro del navegador (carpeta `web/`), publicable en Vercel. Las imágenes no salen del equipo.
+
 ## 0.006 — Acabado, salida para Vector Magic y hoja de film
 
 - Corregido: la limpieza de puntos borraba partes del diseño cada 256 filas y era muy lenta.
