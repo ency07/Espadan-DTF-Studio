@@ -13,7 +13,7 @@ import texts
 import style
 from simple import FABRICS, STYLES
 
-VERSION = '0.007'
+VERSION = '0.008'
 
 # Names the controller uses for each setting's widget.
 WIDGET_NAMES = dict(shape_name='combo_shape', lpi='spin_lpi', angle='slider_angle',
@@ -424,6 +424,36 @@ class HalftoneUI(QWidget):
         layout.addWidget(self.note(texts.WIDTH_HELP))
         self.spin_choke = self.spin('choke_px', 'Recortar la orilla', 0, 3, layout, ' px', tooltip=texts.CHOKE_HELP)
         layout.addWidget(self.note(texts.CHOKE_HELP))
+        layout.addWidget(QLabel('5. ¿Qué borde?'))
+        layout.addWidget(self.note(texts.FINISH_HELP))
+        self.combo_edge = self.register('edge_style', StudioComboBox())
+        for value, label, _ in texts.FINISHES:
+            self.combo_edge.addItem(label, value)
+        self.combo_edge.hide()
+        layout.addWidget(self.combo_edge)
+        finishes = QGridLayout()
+        self.finish_buttons = {}
+        for position, (value, label, help_text) in enumerate(texts.FINISHES):
+            button = QToolButton()
+            button.setText(label)
+            button.setCheckable(True)
+            button.setAutoExclusive(False)
+            button.setToolTip(help_text)
+            button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
+            button.setIconSize(QSize(80, 110))
+            button.setMinimumWidth(92)
+            finishes.addWidget(button, position // 3, position % 3)
+            self.finish_buttons[value] = button
+        self.finish_buttons['none'].setChecked(True)
+        layout.addLayout(finishes)
+        self.lbl_finish_help = self.note(texts.FINISHES[0][2])
+        layout.addWidget(self.lbl_finish_help)
+        layout.addWidget(QLabel('¿Cuánto?'))
+        self.combo_amount = self.register('edge_amount', StudioComboBox())
+        for value, label in texts.AMOUNTS:
+            self.combo_amount.addItem(label, value)
+        self.combo_amount.setCurrentIndex(1)
+        layout.addWidget(self.combo_amount)
 
     def add_control(self, control, layout):
         key, label, help_text = control['key'], control['label'], control['help']

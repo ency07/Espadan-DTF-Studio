@@ -13,6 +13,14 @@ EDGE_HELP = 'Marcado: solo quita el fondo de afuera. Desmarcado: quita ese color
 WIDTH_HELP = 'Qué tan ancho quedará en la camiseta. Un pecho completo suele ir de 25 a 30 cm.'
 CHOKE_HELP = 'Come un poquito la orilla para que no se asome el blanco. Ojo: puede borrar líneas muy finas.'
 
+FINISHES = [('none', 'Recto', 'La imagen tal cual, con sus cuatro esquinas.'),
+            ('worn', 'Desgastado', 'Orilla rota, como un afiche viejo.'),
+            ('vignette', 'Viñeta', 'Se funde en puntos hacia la camiseta.'),
+            ('brush', 'Brochazos', 'Como pintado con brocha.'),
+            ('splatter', 'Salpicado', 'Orilla rota con gotas alrededor.')]
+AMOUNTS = [(1, 'Poco'), (2, 'Medio'), (3, 'Mucho')]
+FINISH_HELP = 'Para que no se vea como un parche cuadrado.'
+
 SHAPES = [('dot', 'Puntos'), ('line', 'Líneas rectas'), ('wave', 'Líneas onduladas'), ('diamond', 'Diamantes'),
           ('square', 'Cuadros'), ('cross', 'Cruces'), ('ellipse', 'Elipses'),
           ('euclidean', 'Euclidiana (puntos que se juntan)'), ('custom', 'Mi propia forma')]
@@ -97,7 +105,8 @@ GUIDE = [
     ('Abre tu arte', 'Ideal un PNG grande. Si sale el aviso rojo, se verá borroso al imprimir.'),
     ('Elige la camiseta', 'El color de la tela no se imprime.'),
     ('Toca un estilo', 'Las muestras son un pedazo de tu propio arte.'),
-    ('Pon el ancho y descarga', 'Los ajustes avanzados son opcionales. Cambia uno a la vez.'),
+    ('Pon el ancho', 'Los ajustes avanzados son opcionales. Cambia uno a la vez.'),
+    ('Elige el borde y descarga', 'El borde es opcional: quita el aspecto de parche cuadrado.'),
 ]
 
 
@@ -125,6 +134,8 @@ def summary(c):
                                    ('preserve_glow', 'resplandores')) if c[key]]
     if kept:
         lines.append('Se protegen: ' + ', '.join(kept) + '.')
+    if c.get('edge_style', 'none') != 'none':
+        lines.append(f"Borde: {dict((k, n) for k, n, _ in FINISHES)[c['edge_style']].lower()}.")
     if c['choke_px']:
         lines.append(f"Se recorta {c['choke_px']} px de la orilla.")
     if c['min_dot_px'] > 1:

@@ -65,6 +65,11 @@ class HalftoneApp:
         for name, button in self.ui.style_buttons.items():
             button.clicked.connect(lambda _, chosen=name: self.choose_style(chosen))
         self.ui.btn_reset.clicked.connect(self.apply_simple)
+        for value, button in self.ui.finish_buttons.items():
+            button.clicked.connect(lambda _, chosen=value: self.choose_finish(chosen))
+        self.ui.combo_amount.activated.connect(self.apply_simple)
+        self.ui.combo_amount.activated.connect(self.refresh_finishes)
+        self.ui.combo_fabric.activated.connect(self.refresh_finishes)
         self.ui.combo_fabric.activated.connect(self.refresh_thumbnails)
         self.ui.spin_width.editingFinished.connect(self.refresh_thumbnails)
         for key, widget in self.ui.config_widgets.items():
@@ -87,6 +92,24 @@ class HalftoneApp:
         self.ui.combo_style.setCurrentText(name)
         self.ui.lbl_style_help.setText(texts.STYLE_HELP[name])
         self.apply_simple()
+
+    def choose_finish(self, value):
+        self.ui.combo_edge.setCurrentIndex(self.ui.combo_edge.findData(value))
+        self.apply_simple()
+
+    def garment_fill(self):
+        return {'Camiseta negra': '#000000', 'Camiseta blanca': '#ffffff',
+                'Camiseta de color': self.garment_knockout_color}.get(self.ui.combo_fabric.currentText()) or '#808080'
+
+    def refresh_finishes(self, *_):
+        """Show the open art with each edge finish."""
+        if self.source_image is None:
+            return
+        shown = previews.finish_samples(self.source_image, self.ui.combo_amount.currentData())
+        for value, image in shown.items():
+            backed = Image.new('RGBA', image.size, self.garment_fill())
+            backed.alpha_composite(image)
+            self.ui.finish_buttons[value].setIcon(QIcon(QPixmap.fromImage(ImageQt(backed))))
 
     def refresh_thumbnails(self, *_):
         """Show each style on a piece of the open art."""
@@ -123,7 +146,8 @@ class HalftoneApp:
         config.update(STYLES[self.ui.combo_style.currentText()])
         config.update(print_size_enabled=True, print_width_cm=self.ui.spin_width.value(),
                       edge_only=self.ui.chk_edge_only.isChecked(), choke_px=self.ui.spin_choke.value(),
-                      garment_color=self.garment_knockout_color)
+                      garment_color=self.garment_knockout_color,
+                      edge_style=self.ui.combo_edge.currentData(), edge_amount=self.ui.combo_amount.currentData())
         self.apply_config(config)
 
     def update_quality(self):
@@ -287,6 +311,7 @@ class HalftoneApp:
         else:
             self.on_settings_changed()
         self.refresh_thumbnails()
+        self.refresh_finishes()
 
     def load_mask(self):
         path, _ = QFileDialog.getOpenFileName(self.ui, 'Abrir mi forma', '',
@@ -374,6 +399,10 @@ class HalftoneApp:
         self.ui.spin_lpi.setEnabled(self.ui.chk_lpi.isChecked())
         name = self.ui.combo_style.currentText()
         self.ui.style_buttons[name].setChecked(True)
+        chosen = self.ui.combo_edge.currentData()
+        for value, button in self.ui.finish_buttons.items():
+            button.setChecked(value == chosen)
+        self.ui.lbl_finish_help.setText({k: h for k, _, h in texts.FINISHES}[chosen])
         self.ui.lbl_style_help.setText(texts.STYLE_HELP[name])
         self.ui.lbl_done.setText('Qué se le hace: ' + ' '.join(texts.summary(self.config()))
                                  if self.source_image is not None else '')
@@ -402,6 +431,7 @@ class HalftoneApp:
                     garment_tolerance=self.ui.slider_garment_tolerance.value(),
                     custom_mask_path=self.custom_mask_path,
                     edge_only=config['edge_only'], choke_px=config['choke_px'],
+                    edge_style=config['edge_style'], edge_amount=config['edge_amount'],
                     tone_floor=config['tone_floor'], tone_invert=config['tone_invert'],
                     antialias=self.ui.chk_antialias.isChecked(),
                     min_dot_px=config['min_dot_px'],

@@ -1,6 +1,6 @@
 // Runs the Python engine off the main thread. Images never leave the device.
 const PYODIDE = 'https://cdn.jsdelivr.net/pyodide/v314.0.8/full/';
-const FILES = ['halftone_library.py', 'halftone_core.py', 'presets.py', 'simple.py',
+const FILES = ['edges.py', 'halftone_library.py', 'halftone_core.py', 'presets.py', 'simple.py',
                'vector_prep.py', 'sheet.py', 'texts.py', 'previews.py', 'web_bridge.py'];
 
 const ready = (async () => {

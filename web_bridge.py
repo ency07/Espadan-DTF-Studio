@@ -43,7 +43,8 @@ def config(options):
     values.update(STYLES[options['style']])
     values.update(print_size_enabled=True, print_width_cm=float(options['width_cm']),
                   edge_only=bool(options['edge_only']), choke_px=int(options['choke_px']),
-                  garment_color=options.get('garment_color'))
+                  garment_color=options.get('garment_color'),
+                  edge_style=options.get('edge_style', 'none'), edge_amount=int(options.get('edge_amount', 2)))
     values.update(options.get('advanced') or {})
     values['custom_mask_path'] = _state['mask']
     return presets.validate(values)
@@ -53,8 +54,9 @@ def spec():
     """Everything the screen needs to draw itself."""
     return {'controls': texts.CONTROLS, 'groups': texts.GROUPS, 'styles': texts.STYLE_HELP,
             'recipes': texts.RECIPES, 'guide': texts.GUIDE,
+            'finishes': [list(entry) for entry in texts.FINISHES], 'amounts': [list(entry) for entry in texts.AMOUNTS],
             'help': {'fabric': texts.FABRIC_HELP, 'edge': texts.EDGE_HELP,
-                     'width': texts.WIDTH_HELP, 'choke': texts.CHOKE_HELP}}
+                     'width': texts.WIDTH_HELP, 'choke': texts.CHOKE_HELP, 'finish': texts.FINISH_HELP}}
 
 
 def values(options):
@@ -105,6 +107,12 @@ def thumbnails(options):
     return result
 
 
+def finishes(options):
+    """The open art, small, with each edge finish."""
+    shown = previews.finish_samples(_state['source'], int(options.get('edge_amount', 2)))
+    return [[name, _png(image)] for name, image in shown.items()]
+
+
 def render_args(c):
     """Translate a config into process_image arguments (mirrors main.py settings())."""
     direct = ('pattern_size', 'angle', 'shape_name', 'alpha_halftone', 'knockout_black', 'black_tolerance',
@@ -112,7 +120,8 @@ def render_args(c):
               'custom_mask_path', 'edge_only', 'choke_px', 'tone_floor', 'tone_invert', 'antialias',
               'min_dot_px', 'halftone_entire', 'dither_method', 'ink_reduction', 'reduction_target',
               'preserve_glow', 'protect_highlights', 'protect_details', 'glow_strength',
-              'highlight_strength', 'detail_strength', 'clean_haze', 'haze_threshold', 'shadow_boost')
+              'highlight_strength', 'detail_strength', 'clean_haze', 'haze_threshold', 'shadow_boost',
+              'edge_style', 'edge_amount')
     args = {key: c[key] for key in direct}
     args['detail_radius'] = max(1, min(15, round(c['detail_width_mm'] / 25.4 * c['output_dpi'] / 2)))
     args['tone_reduction'] = ((c['shadow_reduction'], c['midtone_reduction'], c['light_reduction'])

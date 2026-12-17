@@ -1,5 +1,10 @@
 # Changelog — Espadan DTF Studio Pro Edition
 
+## 0.008 — Acabado de borde
+
+- Nuevo paso "¿Qué borde?": recto, desgastado, viñeta, brochazos o salpicado, en tres intensidades, con muestra de tu arte.
+- Funciona en PC y web, y también en la salida para Vector Magic.
+
 ## 0.007 — Más clara, en PC y web
 
 - Todo en español y cada control explica qué hace.

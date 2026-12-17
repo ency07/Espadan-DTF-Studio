@@ -3,6 +3,7 @@ const worker = new Worker('worker.js', { type: 'module' });
 const pending = new Map();
 let nextId = 0, ready = false, art = null, busy = 0, version = 0, timer = 0, previewUrl = null;
 const designs = [];
+let finish = 'none', finishImages = {};
 let spec = null, style = 'Sólido limpio', advanced = {}, effective = {}, originalUrl = null, thumbTimer = 0;
 const inputs = new Map();
 
@@ -45,6 +46,9 @@ async function start() {
     return item;
   }));
   drawStyles();
+  for (const [value, text] of spec.amounts) $('amount').add(new Option(text, value));
+  $('amount').value = 2;
+  drawFinishes();
   drawControls();
   for (const [key, label] of Object.entries(spec.recipes)) $('recipe').add(new Option(label, key));
   await sync();
@@ -82,6 +86,33 @@ function drawSamples() {
     samples = Object.fromEntries(list.map(([name, png]) => [name, URL.createObjectURL(new Blob([png], { type: 'image/png' }))]));
     drawStyles(samples);
   }), 500);
+}
+
+function drawFinishes() {
+  $('finishes').replaceChildren(...spec.finishes.map(([key, label, help]) => {
+    const button = Object.assign(document.createElement('button'), { type: 'button', title: help });
+    button.setAttribute('role', 'radio');
+    button.setAttribute('aria-checked', String(key === finish));
+    const picture = finishImages[key] ? Object.assign(document.createElement('img'), { src: finishImages[key], alt: '' })
+      : Object.assign(document.createElement('span'), { className: 'blank' });
+    picture.style.background = garment();
+    button.append(picture, label);
+    button.onclick = () => { finish = key; drawFinishes(); preview(); };
+    return button;
+  }));
+  $('finish-help').textContent = spec.finishes.find(entry => entry[0] === finish)[2];
+}
+
+let finishTimer = 0;
+function drawFinishSamples() {
+  if (!art) return;
+  clearTimeout(finishTimer);
+  finishTimer = setTimeout(() => run('Haciendo las muestras de borde…', async () => {
+    const list = await call('finishes', [options()]);
+    Object.values(finishImages).forEach(url => URL.revokeObjectURL(url));
+    finishImages = Object.fromEntries(list.map(([key, png]) => [key, URL.createObjectURL(new Blob([png], { type: 'image/png' }))]));
+    drawFinishes();
+  }), 700);
 }
 
 function format(control, value) {
@@ -157,6 +188,7 @@ function options() {
     width_cm: Math.min(60, Math.max(3, Number($('width').value) || 28)),
     edge_only: $('edge').checked, choke_px: Number($('choke').value),
     garment_color: $('color').value,
+    edge_style: finish, edge_amount: Number($('amount').value) || 2,
   };
 }
 
@@ -212,13 +244,15 @@ $('art').onchange = async () => {
   });
   preview();
   drawSamples();
+  drawFinishSamples();
 };
 for (const id of ['fabric', 'color']) $(id).onchange = () => {
   advanced = {};
-  if (spec) drawStyles(samples);
+  if (spec) { drawStyles(samples); drawFinishes(); }
   preview();
   drawSamples();
 };
+$('amount').onchange = () => { preview(); drawFinishSamples(); };
 $('width').onchange = () => { preview(); drawSamples(); };
 for (const id of ['edge', 'choke', 'removed']) $(id).onchange = preview;
 $('zoom').onchange = () => $('stage').classList.toggle('zoom', $('zoom').checked);
@@ -250,7 +284,8 @@ $('load').onchange = async () => {
     const loaded = await call('load_preset', [], await file.arrayBuffer());
     $('width').value = loaded.print_width_cm; $('edge').checked = loaded.edge_only; $('choke').value = loaded.choke_px;
     if (loaded.garment_color) $('color').value = loaded.garment_color;
-    for (const key of ['print_width_cm', 'edge_only', 'choke_px', 'print_size_enabled', 'garment_color']) delete loaded[key];
+    finish = loaded.edge_style; $('amount').value = loaded.edge_amount; drawFinishes();
+    for (const key of ['print_width_cm', 'edge_only', 'choke_px', 'print_size_enabled', 'garment_color', 'edge_style', 'edge_amount']) delete loaded[key];
     advanced = loaded;
   });
   preview();

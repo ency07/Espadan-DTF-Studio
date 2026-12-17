@@ -5,6 +5,7 @@ blended edge pixels to place outlines, and lets you pick the palette there.
 """
 import numpy as np
 from PIL import Image
+import edges
 from halftone_core import HalftoneProcessor as H
 
 THICK_SHAPES = ('line', 'wave', 'dot')
@@ -23,6 +24,7 @@ def _background_colors(settings):
 
 def clean(image, settings):
     """Original colors and resolution, background removed."""
+    image = edges.apply(image, settings.get('edge_style', 'none'), settings.get('edge_amount', 2))
     source = np.asarray(image.convert('RGBA')).copy()
     for color, tolerance in _background_colors(settings):
         limit = max(1.0, tolerance * 2.55)

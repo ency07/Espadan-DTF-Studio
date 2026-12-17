@@ -45,3 +45,7 @@ legend { font-weight:600; font-size:14px; padding:0 6px; }
 input[type=range] { width:100%; min-height:32px; accent-color:var(--accent); }
 .off { opacity:.4; }
 .actions label { flex:1 1 200px; margin:0; }
+#finishes { display:grid; grid-template-columns:repeat(auto-fill,minmax(92px,1fr)); gap:8px; margin-top:6px; }
+#finishes button { display:flex; flex-direction:column; align-items:center; gap:4px; padding:6px; margin:0; font-size:12px; line-height:1.2; }
+#finishes button[aria-checked=true] { border-color:var(--accent); box-shadow:0 0 0 2px var(--accent); }
+#finishes img, #finishes .blank { width:100%; aspect-ratio:3/4; border-radius:6px; object-fit:contain; }

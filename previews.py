@@ -1,6 +1,7 @@
 """Small samples of every style, rendered on a piece of the user's own art."""
 import numpy as np
 from PIL import Image
+import edges
 from halftone_core import HalftoneProcessor as H
 
 SAMPLE_CM = 5.0
@@ -33,5 +34,16 @@ def sample(source, args, width_cm):
     side = max(16, min(source.width, source.height, round(source.width * SAMPLE_CM / width_cm)))
     piece = busiest_square(source, side)
     shown_cm = width_cm * side / source.width
-    args = dict(args, print_width_cm=shown_cm, output_dpi=SAMPLE_DPI, edge_only=False, choke_px=0, min_dot_px=2)
+    args = dict(args, print_width_cm=shown_cm, output_dpi=SAMPLE_DPI, edge_only=False, choke_px=0, min_dot_px=2,
+                edge_style='none')
     return H.process_image(piece, **args)
+
+
+def finish_samples(source, amount, size=200):
+    """The whole art, small, with each edge finish: {finish: image}."""
+    small = source.convert('RGBA')
+    small.thumbnail((size, size * 2))
+    result = {}
+    for finish in edges.FINISHES:
+        result[finish] = edges.apply(small, finish, amount)
+    return result
