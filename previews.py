@@ -39,11 +39,11 @@ def sample(source, args, width_cm):
     return H.process_image(piece, **args)
 
 
-def finish_samples(source, amount, size=200):
+def finish_samples(source, amount, size=200, depth=100, drop=100):
     """The whole art, small, with each edge finish: {finish: image}."""
     small = source.convert('RGBA')
     small.thumbnail((size, size * 2))
     result = {}
     for finish in edges.FINISHES:
-        result[finish] = edges.apply(small, finish, amount)
+        result[finish] = edges.apply(small, finish, amount, depth, drop)
     return result

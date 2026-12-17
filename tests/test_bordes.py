@@ -32,6 +32,24 @@ class TestBordes(unittest.TestCase):
             self.assertGreater(kept[0], kept[1], style)
             self.assertGreater(kept[1], kept[2], style)
 
+    def test_depth_controls_how_far_the_break_goes_in(self):
+        for style in edges.FINISHES[1:]:
+            kept = [alpha(edges.apply(art(), style, 2, depth=d)).mean() for d in (50, 100, 180)]
+            self.assertGreater(kept[0], kept[1], style)
+            self.assertGreater(kept[1], kept[2], style)
+
+    def test_drop_size_only_changes_the_splatter(self):
+        small, big = (alpha(edges.apply(art(), 'splatter', 2, drop=d)) for d in (50, 220))
+        self.assertGreater(big.astype(int).sum(), small.astype(int).sum())
+        same = [alpha(edges.apply(art(), 'worn', 2, drop=d)) for d in (50, 220)]
+        self.assertTrue(np.array_equal(*same))
+
+    def test_fine_settings_are_saved_and_checked(self):
+        saved = presets.validate(dict(edge_depth=150, edge_drop=60))
+        self.assertEqual((saved['edge_depth'], saved['edge_drop']), (150, 60))
+        with self.assertRaises(ValueError):
+            presets.validate(dict(edge_depth=10))
+
     def test_none_leaves_art_alone(self):
         source = art()
         self.assertIs(edges.apply(source, 'none', 2), source)

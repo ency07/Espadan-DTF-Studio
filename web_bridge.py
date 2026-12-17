@@ -67,7 +67,8 @@ def config(options):
     values.update(print_size_enabled=True, print_width_cm=float(options['width_cm']),
                   edge_only=bool(options['edge_only']), choke_px=int(options['choke_px']),
                   garment_color=options.get('garment_color'),
-                  edge_style=options.get('edge_style', 'none'), edge_amount=int(options.get('edge_amount', 2)))
+                  edge_style=options.get('edge_style', 'none'), edge_amount=int(options.get('edge_amount', 2)),
+                  edge_depth=int(options.get('edge_depth', 100)), edge_drop=int(options.get('edge_drop', 100)))
     values.update(options.get('advanced') or {})
     values['custom_mask_path'] = _state['mask']
     return presets.validate(values)
@@ -132,7 +133,8 @@ def thumbnails(options):
 
 def finishes(options):
     """The open art, small, with each edge finish."""
-    shown = previews.finish_samples(_state['source'], int(options.get('edge_amount', 2)))
+    shown = previews.finish_samples(_state['source'], int(options.get('edge_amount', 2)),
+                                    depth=int(options.get('edge_depth', 100)), drop=int(options.get('edge_drop', 100)))
     return [[name, _png(image)] for name, image in shown.items()]
 
 
@@ -144,7 +146,7 @@ def render_args(c):
               'min_dot_px', 'halftone_entire', 'dither_method', 'ink_reduction', 'reduction_target',
               'preserve_glow', 'protect_highlights', 'protect_details', 'glow_strength',
               'highlight_strength', 'detail_strength', 'clean_haze', 'haze_threshold', 'shadow_boost',
-              'edge_style', 'edge_amount')
+              'edge_style', 'edge_amount', 'edge_depth', 'edge_drop')
     args = {key: c[key] for key in direct}
     args['detail_radius'] = max(1, min(15, round(c['detail_width_mm'] / 25.4 * c['output_dpi'] / 2)))
     args['tone_reduction'] = ((c['shadow_reduction'], c['midtone_reduction'], c['light_reduction'])

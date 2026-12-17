@@ -86,6 +86,13 @@
       <div id="finishes" class="thumbs" role="radiogroup" aria-label="Borde"></div>
       <p id="finish-help" class="hint"></p>
       <label>¿Cuánto?<select id="amount"></select></label>
+      <div id="fine" hidden>
+        <label>Cuánto se mete la rotura: <b id="depth-value">100%</b><input id="depth" type="range" min="40" max="200" step="10" value="100"></label>
+        <div id="drop-box" hidden>
+          <label>Tamaño de las gotas: <b id="drop-value">100%</b><input id="drop" type="range" min="40" max="250" step="10" value="100"></label>
+        </div>
+        <button type="button" id="fine-reset">Volver a 100%</button>
+      </div>
     </article>
     <article class="card step" data-step="6">
       <h2>6. ¿De qué tamaño?</h2>

@@ -11,6 +11,8 @@ const RULES = {
   choke_px: v => [0, 1, 2, 3].includes(v),
   edge_style: v => ['none', 'worn', 'vignette', 'brush', 'splatter'].includes(v),
   edge_amount: v => [1, 2, 3].includes(v),
+  edge_depth: v => Number.isInteger(v) && v >= 40 && v <= 200,
+  edge_drop: v => Number.isInteger(v) && v >= 40 && v <= 250,
   advanced: v => v !== null && typeof v === 'object' && !Array.isArray(v),
 };
 

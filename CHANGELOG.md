@@ -1,6 +1,7 @@
 # Changelog — Espadan DTF Studio Pro Edition
 
 ## 0.010 (web)
+- Borde con control fino: cuánto se mete la rotura y tamaño de las gotas (salpicado).
 - Cuatro preajustes más (grabado antiguo, grunge salpicado, desteñido, retro cómic), separados en "Por camiseta" y "Por estilo".
 - Preajustes de fábrica de un clic, basados en los ajustes que más se repiten en herramientas, guías y foros de DTF.
 - Mis preajustes: guardar, borrar, elegir cuál se carga al abrir, exportar e importar.

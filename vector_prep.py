@@ -24,7 +24,8 @@ def _background_colors(settings):
 
 def clean(image, settings):
     """Original colors and resolution, background removed."""
-    image = edges.apply(image, settings.get('edge_style', 'none'), settings.get('edge_amount', 2))
+    image = edges.apply(image, settings.get('edge_style', 'none'), settings.get('edge_amount', 2),
+                        settings.get('edge_depth', 100), settings.get('edge_drop', 100))
     source = np.asarray(image.convert('RGBA')).copy()
     for color, tolerance in _background_colors(settings):
         limit = max(1.0, tolerance * 2.55)

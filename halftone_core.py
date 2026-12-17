@@ -149,7 +149,7 @@ class HalftoneProcessor:
                       glow_strength=75, highlight_strength=70, detail_strength=85,
                       detail_radius=2, tone_reduction=None, output_dpi=None,
                       print_width_cm=None, lpi=None, cancelled=None,
-                      edge_style='none', edge_amount=2):
+                      edge_style='none', edge_amount=2, edge_depth=100, edge_drop=100):
         """Create transparent print gaps; pattern size is in source pixels.
 
         Knockout fades colors near the garment color. Reduction lowers alpha
@@ -223,7 +223,7 @@ class HalftoneProcessor:
                 garment_rgb = (int(hc[0:2], 16), int(hc[2:4], 16), int(hc[4:6], 16))
             else:
                 garment_rgb = tuple(int(c) for c in garment_color)
-        image = edges.apply(image, edge_style, edge_amount)
+        image = edges.apply(image, edge_style, edge_amount, edge_depth, edge_drop)
         source = np.asarray(image.convert('RGBA'))
         h, w = source.shape[:2]
         output = np.empty_like(source)

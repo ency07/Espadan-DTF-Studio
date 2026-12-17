@@ -123,6 +123,14 @@ function drawFinishes() {
     return button;
   }));
   $('finish-help').textContent = spec.finishes.find(entry => entry[0] === finish)[2];
+  drawFine();
+}
+
+// The fine edge controls only show where they do something.
+function drawFine() {
+  $('fine').hidden = finish === 'none';
+  $('drop-box').hidden = finish !== 'splatter';
+  for (const id of ['depth', 'drop']) $(id + '-value').textContent = $(id).value + '%';
 }
 
 let finishTimer = 0;
@@ -233,6 +241,7 @@ function options() {
     edge_only: $('edge').checked, choke_px: Number($('choke').value),
     garment_color: $('color').value,
     edge_style: finish, edge_amount: Number($('amount').value) || 2,
+    edge_depth: Number($('depth').value), edge_drop: Number($('drop').value),
   };
 }
 
@@ -304,6 +313,11 @@ for (const id of ['fabric', 'color']) $(id).onchange = () => {
   drawSamples();
 };
 $('amount').onchange = () => { preview(); drawFinishSamples(); };
+for (const id of ['depth', 'drop']) {
+  $(id).oninput = drawFine;
+  $(id).onchange = () => { preview(); drawFinishSamples(); };
+}
+$('fine-reset').onclick = () => { $('depth').value = $('drop').value = 100; drawFine(); preview(); drawFinishSamples(); };
 $('width').onchange = () => { preview(); drawSamples(); };
 for (const id of ['edge', 'choke', 'removed']) $(id).onchange = preview;
 $('zoom').onchange = () => $('stage').classList.toggle('zoom', $('zoom').checked);
@@ -330,8 +344,9 @@ $('load').onchange = async () => {
     const loaded = await call('load_preset', [], await file.arrayBuffer());
     $('width').value = loaded.print_width_cm; $('edge').checked = loaded.edge_only; $('choke').value = loaded.choke_px;
     if (loaded.garment_color) $('color').value = loaded.garment_color;
-    finish = loaded.edge_style; $('amount').value = loaded.edge_amount; drawFinishes();
-    for (const key of ['print_width_cm', 'edge_only', 'choke_px', 'print_size_enabled', 'garment_color', 'edge_style', 'edge_amount']) delete loaded[key];
+    finish = loaded.edge_style; $('amount').value = loaded.edge_amount;
+    $('depth').value = loaded.edge_depth; $('drop').value = loaded.edge_drop; drawFinishes();
+    for (const key of ['print_width_cm', 'edge_only', 'choke_px', 'print_size_enabled', 'garment_color', 'edge_style', 'edge_amount', 'edge_depth', 'edge_drop']) delete loaded[key];
     advanced = loaded;
   });
   preview();
@@ -548,6 +563,7 @@ function snapshot() {
   return {
     fabric: $('fabric').value, color: $('color').value, style, edge_only: $('edge').checked,
     choke_px: Number($('choke').value), edge_style: finish, edge_amount: Number($('amount').value) || 2,
+    edge_depth: Number($('depth').value), edge_drop: Number($('drop').value),
     advanced: { ...advanced },
   };
 }
@@ -560,6 +576,8 @@ function setControls(set) {
   if ('choke_px' in set) $('choke').value = set.choke_px;
   if (set.edge_style) finish = set.edge_style;
   if (set.edge_amount) $('amount').value = set.edge_amount;
+  // Presets saved before these controls existed mean the normal size.
+  if (set.edge_style) { $('depth').value = set.edge_depth ?? 100; $('drop').value = set.edge_drop ?? 100; }
   if (set.advanced) advanced = { ...set.advanced };
   drawStyles(samples);
   drawFinishes();

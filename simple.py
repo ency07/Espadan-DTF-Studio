@@ -22,7 +22,8 @@ STYLES = {
 }
 
 def _look(style, choke=1, finish='none', **advanced):
-    return dict(style=style, edge_only=True, choke_px=choke, edge_style=finish, edge_amount=2, advanced=advanced)
+    return dict(style=style, edge_only=True, choke_px=choke, edge_style=finish, edge_amount=2,
+                edge_depth=100, edge_drop=100, advanced=advanced)
 
 
 # Factory presets: the starting points that repeat across DTF tools, guides and forums.

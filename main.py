@@ -432,6 +432,7 @@ class HalftoneApp:
                     custom_mask_path=self.custom_mask_path,
                     edge_only=config['edge_only'], choke_px=config['choke_px'],
                     edge_style=config['edge_style'], edge_amount=config['edge_amount'],
+                    edge_depth=config.get('edge_depth', 100), edge_drop=config.get('edge_drop', 100),
                     tone_floor=config['tone_floor'], tone_invert=config['tone_invert'],
                     antialias=self.ui.chk_antialias.isChecked(),
                     min_dot_px=config['min_dot_px'],
