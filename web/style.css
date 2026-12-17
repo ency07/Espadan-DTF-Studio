@@ -142,3 +142,8 @@ label input[type=text] { display:block; width:100%; margin-top:4px; min-height:4
 #guide-ok { display:block; margin:0 auto 12px; }
 #fine input[type=range] { display:block; width:100%; }
 #fine button { margin-top:8px; }
+.quick { display:flex; flex-wrap:wrap; gap:6px; margin-top:4px; }
+.quick button { flex:1; }
+#screen input[type=range] { display:block; width:100%; }
+#screen label { display:block; margin-top:12px; }
+#screen-reset { width:100%; margin-top:10px; }

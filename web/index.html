@@ -79,6 +79,20 @@
       <h2>4. ¿Qué estilo?</h2>
       <div id="styles" class="thumbs" role="radiogroup" aria-label="Estilo"></div>
       <p id="style-help" class="hint"></p>
+      <div id="screen" hidden>
+        <h3>La trama</h3>
+        <p id="screen-note" class="hint" hidden>Con este estilo la trama solo se ve en degradados y bordes suaves.</p>
+        <label>Inclinación: <b id="angle-value"></b></label>
+        <div class="row quick" data-key="angle"><button type="button" data-value="22">22°</button><button type="button" data-value="45">45°</button></div>
+        <input id="angle" type="range" min="0" max="90" step="1" aria-label="Inclinación de la trama">
+        <label>Tamaño: <b id="lpi-value"></b></label>
+        <div class="row quick" data-key="lpi"><button type="button" data-value="25">Gruesa</button><button type="button" data-value="35">Normal</button><button type="button" data-value="45">Fina</button></div>
+        <input id="lpi" type="range" min="10" max="60" step="1" aria-label="Tamaño de la trama en líneas por pulgada">
+        <label>Forma</label>
+        <div class="row quick" data-key="shape_name"><button type="button" data-value="dot">Puntos</button><button type="button" data-value="ellipse">Elipse</button><button type="button" data-value="line">Líneas</button></div>
+        <label>Otra forma<select id="shape"></select></label>
+        <button type="button" id="screen-reset">Volver a lo del estilo</button>
+      </div>
     </article>
     <article class="card step" data-step="5">
       <h2>5. ¿Qué borde?</h2>

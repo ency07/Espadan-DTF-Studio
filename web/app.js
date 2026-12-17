@@ -216,9 +216,50 @@ async function sync() {
     input.disabled = off;
     box.classList.toggle('off', off);
   }
+  drawScreen();
   $('done').replaceChildren(...state.summary.map(text => Object.assign(document.createElement('li'), { textContent: text })));
   $('done-box').hidden = !art;
 }
+
+// Quick screen controls of the easy mode; they write the same settings as the expert mode.
+const QUICK_SHAPES = ['dot', 'ellipse', 'line'];
+function drawScreen() {
+  const { angle, lpi, shape_name: shape } = effective;
+  $('screen').hidden = false;
+  $('screen-note').hidden = effective.halftone_entire;
+  $('angle').value = angle; $('angle-value').textContent = angle + '°';
+  $('lpi').value = lpi; $('lpi-value').textContent = `${Math.round(lpi)} líneas por pulgada`;
+  if (!$('shape').options.length) {
+    const all = spec.controls.find(control => control.key === 'shape_name').options;
+    $('shape').add(new Option('Elegir…', ''));
+    for (const [value, label] of all) if (![...QUICK_SHAPES, 'custom'].includes(value)) $('shape').add(new Option(label, value));
+  }
+  $('shape').value = QUICK_SHAPES.includes(shape) || shape === 'custom' ? '' : shape;
+  for (const row of document.querySelectorAll('#screen .quick')) for (const button of row.children) {
+    button.setAttribute('aria-pressed', String(String(effective[row.dataset.key]) === button.dataset.value));
+  }
+}
+
+function setScreen(key, value) {
+  if (!spec || value === '') return;
+  advanced[key] = key === 'shape_name' ? value : Number(value);
+  if (key === 'lpi') advanced.lpi_enabled = true;
+  preview();
+}
+
+$('screen').onclick = event => {
+  const button = event.target.closest('.quick button');
+  if (button) setScreen(button.parentElement.dataset.key, button.dataset.value);
+};
+$('angle').oninput = () => $('angle-value').textContent = $('angle').value + '°';
+$('lpi').oninput = () => $('lpi-value').textContent = `${$('lpi').value} líneas por pulgada`;
+$('angle').onchange = () => setScreen('angle', $('angle').value);
+$('lpi').onchange = () => setScreen('lpi', $('lpi').value);
+$('shape').onchange = () => setScreen('shape_name', $('shape').value);
+$('screen-reset').onclick = () => {
+  for (const key of ['angle', 'lpi', 'lpi_enabled', 'shape_name']) delete advanced[key];
+  preview();
+};
 
 function garment() {
   const fabric = $('fabric').value;
