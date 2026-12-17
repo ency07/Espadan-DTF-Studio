@@ -1,0 +1,21 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { clean, toFile, fromFile } from '../web/presets.js';
+
+const good = { name: ' Mi negro ', set: { fabric: 'Camiseta negra', choke_px: 1, advanced: { lpi: 35 } } };
+
+test('keeps valid values and drops the rest', () => {
+  const [only] = clean([{ name: 'x', set: { fabric: 'Otra', choke_px: 9, edge_only: true, evil: 1 } }]);
+  assert.deepEqual(only.set, { edge_only: true });
+});
+test('ignores junk and repeated names keep the last one', () => {
+  const list = clean([null, { name: '' , set: {} }, good, { name: 'Mi negro', set: { choke_px: 2 } }]);
+  assert.deepEqual(list, [{ name: 'Mi negro', set: { choke_px: 2 } }]);
+});
+test('a file written by the app reads back', () => {
+  assert.deepEqual(fromFile(toFile(clean([good]))), clean([good]));
+});
+test('a foreign file is rejected with a plain message', () => {
+  assert.throws(() => fromFile('{"a":1}'), /no trae preajustes/);
+  assert.throws(() => fromFile('no es json'), /no trae preajustes/);
+});

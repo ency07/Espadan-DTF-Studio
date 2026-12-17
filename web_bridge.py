@@ -11,7 +11,7 @@ import sheet
 import texts
 import vector_prep
 from halftone_core import HalftoneProcessor as H
-from simple import FABRICS, STYLES
+from simple import FABRICS, FACTORY, STYLES
 
 PREVIEW_DPI = 150
 EDITOR_SIDE = 2000  # the cut-out tools work on a copy no larger than this
@@ -76,7 +76,7 @@ def config(options):
 def spec():
     """Everything the screen needs to draw itself."""
     return {'controls': texts.CONTROLS, 'groups': texts.GROUPS, 'styles': texts.STYLE_HELP,
-            'recipes': texts.RECIPES, 'guide': texts.GUIDE,
+            'recipes': texts.RECIPES, 'factory': FACTORY, 'guide': texts.GUIDE,
             'finishes': [list(entry) for entry in texts.FINISHES], 'amounts': [list(entry) for entry in texts.AMOUNTS],
             'help': {'fabric': texts.FABRIC_HELP, 'edge': texts.EDGE_HELP,
                      'width': texts.WIDTH_HELP, 'choke': texts.CHOKE_HELP, 'finish': texts.FINISH_HELP}}

@@ -1,5 +1,12 @@
 # Changelog — Espadan DTF Studio Pro Edition
 
+## 0.010 (web)
+- Preajustes de fábrica de un clic, basados en los ajustes que más se repiten en herramientas, guías y foros de DTF.
+- Mis preajustes: guardar, borrar, elegir cuál se carga al abrir, exportar e importar.
+- Pasos colapsables con pin; botones "Quitar arte" y "Restablecer ajustes".
+- La guía se abre sola solo la primera vez.
+- Cambiar de camiseta ya no borra los demás ajustes.
+
 ## 0.009 (web)
 - Recorte: varita con sensibilidad, mano alzada (sumar/restar), pinceles de borrar y recuperar, conservar, deshacer y zoom.
 - Pantalla nueva según el diseño "Pressroom": modos Fácil y Experto, pestañas y vista de celular.

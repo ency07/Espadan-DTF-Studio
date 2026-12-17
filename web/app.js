@@ -1,4 +1,5 @@
 import { createEditor } from './editor.js';
+import { FABRIC_KEYS, clean, toFile, fromFile } from './presets.js';
 
 const $ = id => document.getElementById(id);
 const worker = new Worker('worker.js', { type: 'module' });
@@ -10,6 +11,13 @@ let spec = null, style = 'Sólido limpio', advanced = {}, effective = {}, origin
 const inputs = new Map();
 const editor = createEditor();
 let editing = false;
+let active = null, initial = null, cutPercent = 0;
+
+// Browser storage can be blocked; the app works without it.
+const read = key => { try { return localStorage.getItem(key); } catch { return null; } };
+const write = (key, value) => { try { localStorage.setItem(key, value); return true; } catch { return false; } };
+let mine = [];
+try { mine = clean(JSON.parse(read('preajustes') || '[]')); } catch {}
 
 function status(text, kind = '') { $('status').textContent = text; $('status').className = kind; }
 
@@ -49,17 +57,22 @@ async function start() {
     item.append(Object.assign(document.createElement('b'), { textContent: title + '. ' }), text);
     return item;
   }));
-  $('guide').querySelector('ol').append(Object.assign(document.createElement('li'),
-    { textContent: 'Si hay fondo o manchas que sobran, usa "Editar recorte" (paso 2).' }));
+  $('guide').querySelector('ol').append(...['Atajo: en "Preajustes" tienes combinaciones listas en un clic.',
+    'Si hay fondo o manchas que sobran, usa "Editar recorte" (paso 2).']
+    .map(textContent => Object.assign(document.createElement('li'), { textContent })));
   drawStyles();
   for (const [value, text] of spec.amounts) $('amount').add(new Option(text, value));
   $('amount').value = 2;
   drawFinishes();
   drawControls();
   showTab('basic');
-  for (const [key, label] of Object.entries(spec.recipes)) $('recipe').add(new Option(label, key));
+  initial = snapshot();
+  const first = findPreset(read('predeterminado'));
+  if (first) apply(first.id, first.set);
+  drawPresets();
   await sync();
   $('art').disabled = $('designs').disabled = $('load').disabled = $('mask').disabled = false;
+  summaries();
   status('Listo. Abre un arte para empezar.');
 }
 
@@ -88,7 +101,9 @@ function drawSamples() {
   if (!art) return;
   clearTimeout(thumbTimer);
   thumbTimer = setTimeout(() => run('Haciendo las muestras de estilo…', async () => {
+    if (!art) return;
     const list = await call('thumbnails', [options()]);
+    if (!art) return;
     Object.values(samples).forEach(url => URL.revokeObjectURL(url));
     samples = Object.fromEntries(list.map(([name, png]) => [name, URL.createObjectURL(new Blob([png], { type: 'image/png' }))]));
     drawStyles(samples);
@@ -115,7 +130,9 @@ function drawFinishSamples() {
   if (!art) return;
   clearTimeout(finishTimer);
   finishTimer = setTimeout(() => run('Haciendo las muestras de borde…', async () => {
+    if (!art) return;
     const list = await call('finishes', [options()]);
+    if (!art) return;
     Object.values(finishImages).forEach(url => URL.revokeObjectURL(url));
     finishImages = Object.fromEntries(list.map(([key, png]) => [key, URL.createObjectURL(new Blob([png], { type: 'image/png' }))]));
     drawFinishes();
@@ -238,13 +255,14 @@ function quality() {
 
 function show(url) {
   $('preview').src = url; $('preview').hidden = editing;
-  $('stage').querySelector('p')?.remove();
+  $('stage').querySelector('p').hidden = true;
 }
 
 function preview() {
   $('color-row').hidden = $('fabric').value !== 'Camiseta de color';
   $('stage').style.background = garment();
   quality();
+  summaries();
   if (!spec) return;
   const mine = ++version;
   clearTimeout(timer);
@@ -267,18 +285,20 @@ $('art').onchange = async () => {
     leaveEditor();
     editor.unload();
     $('cut-info').textContent = '';
+    cutPercent = 0;
     art = await call('open_art', [], await file.arrayBuffer());
     art.name = file.name.replace(/\.[^.]+$/, '');
     $('file-info').textContent = `${file.name} · ${art.width} × ${art.height} px`;
     if (originalUrl) URL.revokeObjectURL(originalUrl);
     originalUrl = URL.createObjectURL(new Blob([await call('original')], { type: 'image/png' }));
   });
+  if (art) { $('remove-art').hidden = false; openStep('p'); }
   preview();
   drawSamples();
   drawFinishSamples();
 };
 for (const id of ['fabric', 'color']) $(id).onchange = () => {
-  advanced = {};
+  for (const key of FABRIC_KEYS) delete advanced[key];
   if (spec) { drawStyles(samples); drawFinishes(); }
   preview();
   drawSamples();
@@ -289,12 +309,7 @@ for (const id of ['edge', 'choke', 'removed']) $(id).onchange = preview;
 $('zoom').onchange = () => $('stage').classList.toggle('zoom', $('zoom').checked);
 $('compare').onchange = () => { if (art && previewUrl) show($('compare').checked ? originalUrl : previewUrl); };
 
-$('reset').onclick = () => { advanced = {}; $('recipe').value = ''; preview(); };
-$('recipe').onchange = () => {
-  const name = $('recipe').value;
-  if (!name) return;
-  run('Aplicando la receta…', async () => { advanced = await call('recipe', [name]); }).then(preview);
-};
+$('reset').onclick = () => { advanced = {}; preview(); };
 $('mask').onchange = async () => {
   const file = $('mask').files[0];
   if (!file) return;
@@ -347,6 +362,8 @@ async function commitCut() {
   leaveEditor();
   if (!cut) return false;
   await call('set_cut', [cut.width, cut.height], cut.mask.buffer);
+  cutPercent = cut.percent;
+  summaries();
   $('cut-info').textContent = cut.percent ? `Recorte aplicado: se quitó el ${cut.percent.toFixed(0)}% de la imagen.` : '';
   return true;
 }
@@ -370,12 +387,6 @@ for (const button of document.querySelectorAll('[data-mode-go]')) button.onclick
   document.body.dataset.mode = button.dataset.modeGo;
   for (const other of document.querySelectorAll('[data-mode-go]')) other.setAttribute('aria-pressed', String(other === button));
 };
-for (const button of document.querySelectorAll('[data-step-go]')) button.onclick = () => showStep(button.dataset.stepGo);
-function showStep(number) {
-  document.body.dataset.step = number;
-  for (const button of document.querySelectorAll('[data-step-go]')) button.setAttribute('aria-pressed', String(button.dataset.stepGo === number));
-}
-showStep('1');
 
 function themeLabel() { $('theme').textContent = document.documentElement.dataset.theme === 'dark' ? 'Tema claro' : 'Tema oscuro'; }
 $('theme').onclick = () => {
@@ -388,7 +399,14 @@ themeLabel();
 $('help').onclick = () => {
   $('guide').hidden = !$('guide').hidden;
   $('help').setAttribute('aria-expanded', String(!$('guide').hidden));
+  if ($('guide').hidden) write('guia-vista', '1');
 };
+function showGuide(visible) {
+  $('guide').hidden = !visible;
+  $('help').setAttribute('aria-expanded', String(visible));
+}
+$('guide-ok').onclick = () => { showGuide(false); write('guia-vista', '1'); };
+showGuide(!read('guia-vista'));
 
 $('print').onclick = () => withCut('Generando el archivo… puede tardar.', async () => {
   download(await call('render', [options(), true]), art.name + '_imprimir.png');
@@ -460,3 +478,227 @@ $('sheets').onclick = () => run('Armando las hojas a 300 DPI… puede tardar.', 
     download(await call('sheet_png', [...sheetArgs(), i, $('mirror').checked]), `hoja_${i + 1}.png`);
   }
 });
+
+// --- Collapsible steps: opening one closes the others, except the pinned ones. ---
+const steps = new Map();
+let pinned = new Set();
+try { pinned = new Set(JSON.parse(read('fijados') || '[]')); } catch {}
+
+for (const card of document.querySelectorAll('.step')) {
+  const id = card.dataset.step, title = card.querySelector('h2');
+  const body = Object.assign(document.createElement('div'), { className: 'step-body', id: 'step-' + id });
+  body.append(...[...card.childNodes].filter(node => node !== title));
+  const toggle = Object.assign(document.createElement('button'), { type: 'button', className: 'step-toggle' });
+  const summary = Object.assign(document.createElement('span'), { className: 'step-value' });
+  toggle.setAttribute('aria-controls', body.id);
+  toggle.append(...title.childNodes, summary);
+  title.append(toggle);
+  const pin = Object.assign(document.createElement('button'), { type: 'button', className: 'pin' });
+  pin.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8l-1 6 3 4H6l3-4zM12 13v8"/></svg>';
+  const head = Object.assign(document.createElement('div'), { className: 'step-head' });
+  head.append(title, pin);
+  card.append(head, body);
+  steps.set(id, { card, body, toggle, summary, pin });
+  toggle.onclick = () => body.hidden ? openStep(id) : setOpen(id, false);
+  pin.onclick = () => {
+    pinned.has(id) ? pinned.delete(id) : pinned.add(id);
+    write('fijados', JSON.stringify([...pinned]));
+    drawPin(id);
+    if (pinned.has(id)) setOpen(id, true);
+  };
+  drawPin(id);
+  setOpen(id, id === '1' || pinned.has(id));
+}
+
+function drawPin(id) {
+  const { pin } = steps.get(id), on = pinned.has(id);
+  pin.setAttribute('aria-pressed', String(on));
+  pin.title = on ? 'Fijado abierto: toca para soltarlo' : 'Fijar abierto';
+  pin.setAttribute('aria-label', pin.title);
+}
+
+function setOpen(id, open) {
+  const step = steps.get(id);
+  step.body.hidden = !open;
+  step.card.classList.toggle('open', open);
+  step.toggle.setAttribute('aria-expanded', String(open));
+}
+
+function openStep(id) {
+  for (const other of steps.keys()) if (other !== id && !pinned.has(other)) setOpen(other, false);
+  setOpen(id, true);
+}
+
+function summaries() {
+  if (!steps.size) return;
+  const text = (id, value) => steps.get(id).summary.textContent = value;
+  const modified = active && JSON.stringify(snapshot()) !== active.snapshot;
+  const preset = active && findPreset(active.id);
+  text('1', art ? art.name : 'Sin arte');
+  text('p', preset ? preset.name + (modified ? ' (modificado)' : '') : 'Ninguno');
+  text('2', cutPercent ? `Quitado ${cutPercent.toFixed(0)}%` : 'Sin recorte');
+  text('3', $('fabric').value);
+  text('4', style);
+  text('5', spec?.finishes.find(entry => entry[0] === finish)[1] ?? '');
+  text('6', options().width_cm + ' cm');
+}
+
+// --- Presets ---
+function snapshot() {
+  return {
+    fabric: $('fabric').value, color: $('color').value, style, edge_only: $('edge').checked,
+    choke_px: Number($('choke').value), edge_style: finish, edge_amount: Number($('amount').value) || 2,
+    advanced: { ...advanced },
+  };
+}
+
+function setControls(set) {
+  if (set.fabric) $('fabric').value = set.fabric;
+  if (set.color) $('color').value = set.color;
+  if (set.style && spec.styles[set.style]) style = set.style;
+  if ('edge_only' in set) $('edge').checked = set.edge_only;
+  if ('choke_px' in set) $('choke').value = set.choke_px;
+  if (set.edge_style) finish = set.edge_style;
+  if (set.edge_amount) $('amount').value = set.edge_amount;
+  if (set.advanced) advanced = { ...set.advanced };
+  drawStyles(samples);
+  drawFinishes();
+}
+
+function findPreset(id) {
+  if (!id || !spec) return null;
+  const [kind, key] = [id.slice(0, id.indexOf(':')), id.slice(id.indexOf(':') + 1)];
+  const found = kind === 'fabrica' ? spec.factory.find(p => p.id === key) : mine.find(p => p.name === key);
+  return found ? { id, name: found.name, set: found.set } : null;
+}
+
+function apply(id, set) {
+  setControls(set);
+  active = { id, snapshot: JSON.stringify(snapshot()) };
+}
+
+function refresh() {
+  drawPresets();
+  preview();
+  drawSamples();
+  drawFinishSamples();
+}
+
+$('factory').onclick = $('mine').onclick = async event => {
+  const button = event.target.closest('button[data-id]');
+  if (!button || !spec) return;
+  const id = button.dataset.id;
+  if (button.dataset.act === 'star') {
+    write('predeterminado', read('predeterminado') === id ? '' : id);
+    return drawPresets();
+  }
+  if (button.dataset.act === 'delete') {
+    const name = findPreset(id).name;
+    if (!confirm(`¿Borrar el preajuste "${name}"?`)) return;
+    mine = mine.filter(p => p.name !== name);
+    write('preajustes', JSON.stringify(mine));
+    if (active?.id === id) active = null;
+    drawPresets();
+    return summaries();
+  }
+  const before = snapshot();
+  await run('Aplicando el preajuste…', async () => {
+    setControls(findPreset(id).set);
+    try { await call('values', [options()]); }
+    catch (error) { setControls(before); throw new Error('Ese preajuste tiene un valor que no sirve.'); }
+    active = { id, snapshot: JSON.stringify(snapshot()) };
+  });
+  refresh();
+};
+
+function presetRow(id, name, help, removable) {
+  const row = document.createElement('div');
+  row.className = 'preset';
+  const make = (act, label, text) => {
+    const button = Object.assign(document.createElement('button'), { type: 'button', title: label });
+    Object.assign(button.dataset, { id, act });
+    button.setAttribute('aria-label', label);
+    button.textContent = text;
+    return button;
+  };
+  const main = make('apply', 'Aplicar ' + name, name);
+  main.className = 'apply';
+  main.setAttribute('aria-pressed', String(active?.id === id));
+  if (help) main.append(Object.assign(document.createElement('small'), { textContent: help }));
+  const chosen = read('predeterminado') === id;
+  const star = make('star', chosen ? 'Ya no cargar al abrir' : 'Cargar al abrir: ' + name, chosen ? '★' : '☆');
+  star.setAttribute('aria-pressed', String(chosen));
+  row.append(main, star);
+  if (removable) row.append(make('delete', 'Borrar ' + name, '✕'));
+  return row;
+}
+
+function drawPresets() {
+  $('factory').replaceChildren(...spec.factory.map(p => presetRow('fabrica:' + p.id, p.name, p.help, false)));
+  $('mine').replaceChildren(...mine.map(p => presetRow('mio:' + p.name, p.name, '', true)));
+  if (!mine.length) $('mine').append(Object.assign(document.createElement('p'),
+    { className: 'hint', textContent: 'Todavía no has guardado ninguno.' }));
+  summaries();
+}
+
+function saveMine(list, message) {
+  mine = clean(list);
+  if (!write('preajustes', JSON.stringify(mine))) status('Este navegador no deja guardar. Usa Exportar.', 'error');
+  else status(message);
+}
+
+$('preset-save').onclick = () => {
+  const name = $('preset-name').value.trim();
+  if (!spec) return;
+  if (!name) { $('preset-name').focus(); return status('Ponle un nombre al preajuste.', 'error'); }
+  if (mine.some(p => p.name === name) && !confirm(`Ya existe "${name}". ¿Reemplazarlo?`)) return;
+  const set = snapshot();
+  delete set.advanced.custom_mask_path;
+  saveMine([...mine, { name, set }], `Guardado "${name}".`);
+  active = { id: 'mio:' + name, snapshot: JSON.stringify(snapshot()) };
+  $('preset-name').value = '';
+  drawPresets();
+};
+$('preset-export').onclick = () => {
+  if (!mine.length) return status('Primero guarda al menos un preajuste.', 'error');
+  download(toFile(mine), 'mis_preajustes_espadan.json', 'application/json');
+};
+$('preset-import').onchange = async () => {
+  const file = $('preset-import').files[0];
+  $('preset-import').value = '';
+  if (!file || !spec) return;
+  try {
+    const list = fromFile(await file.text());
+    saveMine([...mine, ...list], `Se importaron ${list.length} preajuste(s).`);
+    drawPresets();
+  } catch (error) { status(error.message, 'error'); }
+};
+
+// --- Start over ---
+$('restore-all').onclick = () => {
+  if (!spec) return;
+  const first = findPreset(read('predeterminado'));
+  advanced = {};
+  setControls(initial);
+  if (first) apply(first.id, first.set); else active = null;
+  refresh();
+};
+$('remove-art').onclick = () => {
+  if (cutPercent && !confirm('Se perderá el recorte que hiciste. ¿Quitar el arte?')) return;
+  leaveEditor();
+  editor.unload();
+  version++;
+  clearTimeout(timer); clearTimeout(thumbTimer); clearTimeout(finishTimer);
+  art = null; cutPercent = 0;
+  for (const url of [previewUrl, originalUrl, ...Object.values(samples), ...Object.values(finishImages)]) if (url) URL.revokeObjectURL(url);
+  previewUrl = originalUrl = null; samples = {}; finishImages = {};
+  $('preview').removeAttribute('src'); $('preview').hidden = true;
+  $('stage').querySelector('p').hidden = false;
+  $('art').value = '';
+  $('file-info').textContent = 'PNG o JPG. La imagen no sale de tu equipo.';
+  $('quality').textContent = ''; $('quality').className = '';
+  $('cut-info').textContent = ''; $('head-info').textContent = 'Sin arte';
+  $('compare').checked = false; $('done-box').hidden = true; $('remove-art').hidden = true;
+  drawStyles(); drawFinishes(); buttons(); openStep('1'); summaries();
+  status('Arte quitado. Abre otro cuando quieras.');
+};

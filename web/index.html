@@ -12,7 +12,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=Instrument+Sans:wght@400;600&family=Space+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
-<body data-tool="preparar" data-mode="easy" data-tab="basic" data-step="1">
+<body data-tool="preparar" data-mode="easy" data-tab="basic">
 <header>
   <div class="bar">
     <div class="brand"><span class="logo" aria-hidden="true">E</span>
@@ -31,23 +31,33 @@
       <button type="button" id="help" aria-expanded="false">¿Cómo se usa?</button>
     </div>
   </div>
-  <div id="guide" hidden><ol></ol></div>
+  <div id="guide" hidden><ol></ol><button type="button" id="guide-ok" class="primary">Entendido</button></div>
 </header>
 
 <main id="panel-preparar" class="workbench">
   <div class="tabs" role="group" aria-label="Categorías de ajuste" id="tabs"></div>
 
   <section class="steps" aria-label="Pasos guiados">
-    <nav class="pills" aria-label="Pasos">
-      <button type="button" data-step-go="1">1. Arte</button><button type="button" data-step-go="2">2. Recorte</button>
-      <button type="button" data-step-go="3">3. Camiseta</button><button type="button" data-step-go="4">4. Estilo</button>
-      <button type="button" data-step-go="5">5. Borde</button><button type="button" data-step-go="6">6. Tamaño</button>
-    </nav>
     <article class="card step" data-step="1">
       <h2>1. Tu arte</h2>
       <label class="file">Abrir arte<input id="art" type="file" accept="image/png,image/jpeg,image/webp,image/tiff" disabled></label>
       <p id="file-info" class="hint">PNG o JPG. La imagen no sale de tu equipo.</p>
       <p id="quality"></p>
+      <button type="button" id="remove-art" hidden>Quitar arte</button>
+    </article>
+    <article class="card step" data-step="p">
+      <h2>Preajustes · 1 clic</h2>
+      <p class="hint">Toca uno y después cambia lo que quieras. La estrella (★) elige cuál se carga solo al abrir.</p>
+      <div id="factory" class="presets"></div>
+      <h3>Mis preajustes</h3>
+      <div id="mine" class="presets"></div>
+      <label>Guardar lo que tienes ahora<input id="preset-name" type="text" maxlength="40" placeholder="Ponle un nombre"></label>
+      <div class="row">
+        <button type="button" id="preset-save">Guardar</button>
+        <button type="button" id="preset-export">Exportar</button>
+        <label class="file">Importar<input id="preset-import" type="file" accept="application/json,.json"></label>
+      </div>
+      <p class="hint">Los tuyos se guardan en este navegador. Exportar e Importar sirve para llevarlos a otro equipo.</p>
     </article>
     <article class="card step" data-step="2">
       <h2>2. ¿Quitar algo? <small>Opcional</small></h2>
@@ -132,11 +142,11 @@
   <aside class="side" aria-label="Resumen y descarga">
     <article class="card">
       <div id="done-box" hidden><h2>Qué se le hace a tu arte</h2><ul id="done"></ul></div>
-      <label>Recetas listas (opcional)<select id="recipe"><option value="">Elegir…</option></select></label>
       <div class="export">
         <button id="print" class="primary" disabled>Descargar para imprimir (PNG)</button>
         <button id="tiff" disabled>Descargar en TIFF</button>
       </div>
+      <button type="button" id="restore-all">Restablecer ajustes</button>
     </article>
   </aside>
 
