@@ -1,6 +1,7 @@
 # Changelog — Espadan DTF Studio Pro Edition
 
 ## 0.010 (web)
+- Cuatro preajustes más (grabado antiguo, grunge salpicado, desteñido, retro cómic), separados en "Por camiseta" y "Por estilo".
 - Preajustes de fábrica de un clic, basados en los ajustes que más se repiten en herramientas, guías y foros de DTF.
 - Mis preajustes: guardar, borrar, elegir cuál se carga al abrir, exportar e importar.
 - Pasos colapsables con pin; botones "Quitar arte" y "Restablecer ajustes".

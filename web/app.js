@@ -634,7 +634,11 @@ function presetRow(id, name, help, removable) {
 }
 
 function drawPresets() {
-  $('factory').replaceChildren(...spec.factory.map(p => presetRow('fabrica:' + p.id, p.name, p.help, false)));
+  $('factory').replaceChildren(...spec.factory.flatMap((p, i) => {
+    const row = presetRow('fabrica:' + p.id, p.name, p.help, false);
+    return p.group === spec.factory[i - 1]?.group ? [row]
+      : [Object.assign(document.createElement('h3'), { textContent: p.group }), row];
+  }));
   $('mine').replaceChildren(...mine.map(p => presetRow('mio:' + p.name, p.name, '', true)));
   if (!mine.length) $('mine').append(Object.assign(document.createElement('p'),
     { className: 'hint', textContent: 'Todavía no has guardado ninguno.' }));

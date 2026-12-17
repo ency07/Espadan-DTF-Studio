@@ -17,6 +17,11 @@ class FabricaTest(unittest.TestCase):
         self.assertEqual(web_bridge.spec()['factory'], FACTORY)
         self.assertEqual(len({p['id'] for p in FACTORY}), len(FACTORY))
 
+    def test_two_groups(self):
+        groups = [p['group'] for p in FACTORY]
+        self.assertEqual(set(groups), {'Por camiseta', 'Por estilo'})
+        self.assertEqual(groups, sorted(groups))  # each group stays together
+
     def test_every_preset_renders(self):
         for preset in FACTORY:
             with self.subTest(preset['id']):
