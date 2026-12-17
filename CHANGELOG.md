@@ -1,5 +1,13 @@
 # Changelog — Espadan DTF Studio Pro Edition
 
+## 0.007 — Más clara, en PC y web
+
+- Todo en español y cada control explica qué hace.
+- Los estilos se eligen viendo una muestra de tu propio arte.
+- Debajo del resultado dice en palabras qué se le hace al arte.
+- Botón "Volver a lo recomendado" y guía rápida.
+- La web ahora tiene los ajustes avanzados, recetas, forma propia, guardar y cargar ajustes, ver original, marcar lo que se quita y TIFF.
+
 ## Versión web
 
 - El mismo motor corre dentro del navegador (carpeta `web/`), publicable en Vercel. Las imágenes no salen del equipo.

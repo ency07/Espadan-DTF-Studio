@@ -1,14 +1,21 @@
 """Entry points for the browser version. Same engine as the desktop app, no Qt."""
 import io
+import json
+import os
+import tempfile
+import numpy as np
 from PIL import Image, ImageOps
 import presets
+import previews
 import sheet
+import texts
 import vector_prep
 from halftone_core import HalftoneProcessor as H
 from simple import FABRICS, STYLES
 
 PREVIEW_DPI = 150
-_state = {'source': None, 'designs': {}}
+MASK_PATH = os.path.join(tempfile.gettempdir(), 'mi_forma.png')
+_state = {'source': None, 'designs': {}, 'mask': None}
 
 
 def _load(data):
@@ -31,13 +38,71 @@ def open_art(data):
 
 
 def config(options):
-    """The same settings the desktop "step by step" panel applies."""
+    """The "step by step" choices, plus whatever was changed in the advanced panel."""
     values = dict(presets.DEFAULTS, **FABRICS[options['fabric']])
     values.update(STYLES[options['style']])
     values.update(print_size_enabled=True, print_width_cm=float(options['width_cm']),
                   edge_only=bool(options['edge_only']), choke_px=int(options['choke_px']),
                   garment_color=options.get('garment_color'))
+    values.update(options.get('advanced') or {})
+    values['custom_mask_path'] = _state['mask']
     return presets.validate(values)
+
+
+def spec():
+    """Everything the screen needs to draw itself."""
+    return {'controls': texts.CONTROLS, 'groups': texts.GROUPS, 'styles': texts.STYLE_HELP,
+            'recipes': texts.RECIPES, 'guide': texts.GUIDE,
+            'help': {'fabric': texts.FABRIC_HELP, 'edge': texts.EDGE_HELP,
+                     'width': texts.WIDTH_HELP, 'choke': texts.CHOKE_HELP}}
+
+
+def values(options):
+    """Current value of every setting and the plain-words summary."""
+    c = config(options)
+    return {'values': c, 'summary': texts.summary(c), 'mask': _state['mask'] is not None}
+
+
+def recipe(name):
+    """The settings a ready-made recipe changes."""
+    return dict(presets.BUILTINS[name])
+
+
+def set_mask(data):
+    """Custom pattern shape: black prints, white leaves a gap."""
+    _load(data).save(MASK_PATH, 'PNG')
+    _state['mask'] = MASK_PATH
+    return True
+
+
+def save_preset(options):
+    """Same file format as the desktop program."""
+    c = config(options)
+    c['custom_mask_path'] = None
+    document = dict(format='espadan-dtf-preset', version=1, settings=c)
+    return json.dumps(document, ensure_ascii=False, indent=2).encode('utf-8')
+
+
+def load_preset(data):
+    document = json.loads(bytes(data).decode('utf-8'))
+    if not isinstance(document, dict) or document.get('format') != 'espadan-dtf-preset' or document.get('version') != 1:
+        raise ValueError('Ese archivo no es una configuración de Espadan.')
+    settings = presets.validate(document.get('settings'))
+    settings.pop('custom_mask_path')
+    settings.pop('background')
+    return settings
+
+
+def thumbnails(options):
+    """One sample per style, cut from the user's art."""
+    result = []
+    for name in STYLES:
+        chosen = dict(options, style=name, advanced={})
+        args = render_args(config(chosen))
+        args['custom_mask_path'] = None
+        piece = previews.sample(_state['source'], args, float(options['width_cm']))
+        result.append([name, _png(piece)])
+    return result
 
 
 def render_args(c):
@@ -58,15 +123,39 @@ def render_args(c):
     return args
 
 
-def render(options, final):
-    """Full 300 DPI when final; a faster, approximate 150 DPI otherwise."""
+def render(options, final, show_removed=False, tiff=False):
+    """Full resolution when final; a faster, approximate version otherwise."""
     args = render_args(config(options))
+    if args['shape_name'] == 'custom' and not args['custom_mask_path'] and not args['dither_method']:
+        raise ValueError('Sube tu forma en Ajustes avanzados, o elige otra forma.')
+    if args['lpi'] and args['lpi'] > args['output_dpi'] / 3:
+        raise ValueError('La trama es demasiado fina para esa calidad. Baja la finura o sube los DPI.')
     if not final:
-        args['output_dpi'] = PREVIEW_DPI
-        args['choke_px'] = min(args['choke_px'], 1) if args['choke_px'] else 0
-        args['min_dot_px'] = 2
+        dpi = max(PREVIEW_DPI, int(np.ceil((args['lpi'] or 0) * 3)))
+        dpi = min(dpi, args['output_dpi'])
+        args['pattern_size'] *= dpi / args['output_dpi']
+        args['output_dpi'] = dpi
+        args['choke_px'] = min(args['choke_px'], 1)
+        args['min_dot_px'] = min(args['min_dot_px'], 2)
     result = H.process_image(_state['source'], **args)
+    if show_removed and not final:
+        before = np.asarray(_state['source'].resize(result.size, Image.Resampling.LANCZOS))[:, :, 3]
+        pixels = np.asarray(result).copy()
+        removed = (before > 0) & (pixels[:, :, 3].astype(np.int16) + 10 < before)
+        pixels[removed] = (255, 60, 60, 255)
+        result = Image.fromarray(pixels)
+    if tiff:
+        buffer = io.BytesIO()
+        result.save(buffer, 'TIFF', compression='tiff_lzw', dpi=(args['output_dpi'],) * 2)
+        return buffer.getvalue()
     return _png(result, args['output_dpi'])
+
+
+def original():
+    """The art as it came, sized for the screen, to compare."""
+    image = _state['source'].copy()
+    image.thumbnail((1600, 1600))
+    return _png(image)
 
 
 def vector(options, shape):

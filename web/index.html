@@ -9,49 +9,79 @@
 <body>
 <header><h1>Espadan DTF Studio</h1><p id="status" role="status">Cargando el motor… la primera vez tarda un poco.</p></header>
 <main>
-  <section class="panel">
+  <details class="panel wide" id="guide"><summary>¿Cómo se usa?</summary><ol></ol></details>
+
+  <section class="panel steps">
     <h2>1. Tu arte</h2>
     <label class="file">Abrir arte<input id="art" type="file" accept="image/png,image/jpeg,image/webp,image/tiff" disabled></label>
     <p id="file-info" class="hint">PNG o JPG. La imagen no sale de tu equipo.</p>
+    <p id="quality" class="hint"></p>
 
-    <h2>2. Camiseta</h2>
+    <h2>2. ¿En qué camiseta?</h2>
     <label>Color de la camiseta<select id="fabric">
       <option>Camiseta negra</option><option>Camiseta blanca</option>
       <option>Camiseta de color</option><option>No quitar ningún color</option></select></label>
+    <p class="hint" data-help="fabric"></p>
     <label id="color-row" hidden>Elige el color<input id="color" type="color" value="#1f3a5f"></label>
-    <label class="check"><input id="edge" type="checkbox" checked> Quitar solo el fondo (lo de afuera)</label>
+    <label class="check"><input id="edge" type="checkbox" checked> Quitar solo el fondo</label>
+    <p class="hint" data-help="edge"></p>
 
-    <h2>3. Acabado</h2>
-    <label>Estilo<select id="style">
-      <option>Sólido limpio</option><option>Semitono suave</option><option>Grabado de líneas</option>
-      <option>Grabado ondulado</option><option>Puntos gruesos</option></select></label>
+    <h2>3. ¿Qué estilo?</h2>
+    <div id="styles" role="radiogroup" aria-label="Estilo"></div>
+    <p id="style-help" class="hint"></p>
+
+    <h2>4. ¿De qué tamaño?</h2>
     <label>Ancho del estampado (cm)<input id="width" type="number" min="3" max="60" value="28" inputmode="decimal"></label>
-    <label>Recortar borde (evita halos)<select id="choke"><option value="0">No</option><option value="1" selected>Un poco</option><option value="2">Medio</option><option value="3">Bastante</option></select></label>
-    <p id="quality" class="hint"></p>
+    <p class="hint" data-help="width"></p>
+    <label>Recortar la orilla<select id="choke"><option value="0">No</option><option value="1" selected>Un poco</option><option value="2">Medio</option><option value="3">Bastante</option></select></label>
+    <p class="hint" data-help="choke"></p>
   </section>
 
   <section class="panel view">
     <div id="stage"><p class="hint">Abre un arte para verlo aquí.</p><img id="preview" alt="Vista previa del estampado" hidden></div>
-    <label class="check"><input id="zoom" type="checkbox"> Ver de cerca</label>
-    <p class="hint">La vista previa es rápida y aproximada. El archivo que descargas sale a 300 DPI.</p>
+    <div class="toggles">
+      <label class="check"><input id="compare" type="checkbox"> Ver original</label>
+      <label class="check"><input id="removed" type="checkbox"> Marcar en rojo lo que se quita</label>
+      <label class="check"><input id="zoom" type="checkbox"> Ver de cerca</label>
+    </div>
+    <p class="hint">Vista rápida y aproximada. El archivo que descargas sale en alta calidad.</p>
+    <div id="done-box" hidden><h3>Qué se le hace a tu arte</h3><ul id="done"></ul></div>
     <div class="actions">
-      <button id="print" class="primary" disabled>Descargar para imprimir</button>
+      <button id="print" class="primary" disabled>Descargar para imprimir (PNG)</button>
+      <button id="tiff" disabled>Descargar en TIFF</button>
     </div>
   </section>
 
+  <details class="panel wide" id="advanced"><summary>Ajustes avanzados (opcional)</summary>
+    <p class="hint">Cambia una cosa a la vez y mira la vista previa. Si algo sale raro, toca "Volver a lo recomendado".</p>
+    <div class="actions">
+      <label>Recetas listas<select id="recipe"><option value="">Elegir…</option></select></label>
+    </div>
+    <div class="actions">
+      <button id="reset">Volver a lo recomendado</button>
+      <button id="save" disabled>Guardar configuración</button>
+      <label class="file">Cargar configuración<input id="load" type="file" accept="application/json,.json" disabled></label>
+    </div>
+    <div id="controls" class="groups"></div>
+    <label class="file">Subir mi propia forma<input id="mask" type="file" accept="image/png,image/jpeg" disabled></label>
+    <p class="hint">Una imagen pequeña: lo negro se imprime, lo blanco deja ver la tela.</p>
+  </details>
+
   <details class="panel wide"><summary>Para Vector Magic</summary>
+    <p class="hint">Quita el fondo sin trama fina, para convertirlo a vector.</p>
     <label>¿Cómo lo quieres?<select id="shape"><option value="">Limpio (colores originales)</option><option value="line">Líneas gruesas</option><option value="wave">Líneas onduladas</option><option value="dot">Puntos gruesos</option></select></label>
     <button id="vector" disabled>Descargar para Vector Magic</button>
     <div id="palette"></div>
   </details>
 
   <details class="panel wide"><summary>Hoja de film y costos</summary>
+    <p class="hint">Junta varios diseños ya preparados en una sola tira de film y calcula cuánto cuesta.</p>
     <label class="file">Agregar diseños ya preparados<input id="designs" type="file" accept="image/png,image/tiff" multiple disabled></label>
     <ul id="list"></ul>
     <div class="grid">
       <label>Ancho útil del film (cm)<input id="film" type="number" value="58" min="10" max="200"></label>
       <label>Largo máximo por hoja (cm)<input id="length" type="number" value="100" min="20" max="300"></label>
-      <label>Separación (mm)<input id="gap" type="number" value="5" min="0" max="50"></label>
+      <label>Separación entre diseños (mm)<input id="gap" type="number" value="5" min="0" max="50"></label>
       <label>Precio por metro (COP)<input id="price" type="number" value="10000" min="0"></label>
       <label>Margen de ganancia (%)<input id="margin" type="number" value="50" min="0"></label>
     </div>

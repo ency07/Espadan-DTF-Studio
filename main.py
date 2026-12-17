@@ -4,10 +4,13 @@ import numpy as np
 from PIL import Image
 from PyQt6.QtWidgets import QApplication, QInputDialog, QFileDialog, QMessageBox, QCheckBox, QComboBox, QColorDialog
 from PyQt6.QtCore import QThread, QTimer, pyqtSignal
-from PyQt6.QtGui import QColor
+from PyQt6.QtGui import QColor, QIcon, QPixmap
 from halftone_ui import HalftoneUI
 from halftone_core import HalftoneProcessor
 import presets
+from PIL.ImageQt import ImageQt
+import previews
+import texts
 import vector_prep
 from simple import FABRICS, STYLES
 from sheet_ui import SheetDialog
@@ -59,6 +62,11 @@ class HalftoneApp:
         self.ui.btn_sheet.clicked.connect(lambda: SheetDialog(self.ui).exec())
         self.ui.combo_fabric.activated.connect(self.apply_simple)
         self.ui.combo_style.activated.connect(self.apply_simple)
+        for name, button in self.ui.style_buttons.items():
+            button.clicked.connect(lambda _, chosen=name: self.choose_style(chosen))
+        self.ui.btn_reset.clicked.connect(self.apply_simple)
+        self.ui.combo_fabric.activated.connect(self.refresh_thumbnails)
+        self.ui.spin_width.editingFinished.connect(self.refresh_thumbnails)
         for key, widget in self.ui.config_widgets.items():
             if key == 'background':
                 continue
@@ -74,6 +82,38 @@ class HalftoneApp:
         self.ui.btn_load_preset.clicked.connect(self.load_preset)
         self.ui.chk_show_knockout.toggled.connect(lambda *_: self.refresh_preview())
         self.update_controls()
+
+    def choose_style(self, name):
+        self.ui.combo_style.setCurrentText(name)
+        self.ui.lbl_style_help.setText(texts.STYLE_HELP[name])
+        self.apply_simple()
+
+    def refresh_thumbnails(self, *_):
+        """Show each style on a piece of the open art."""
+        if self.source_image is None:
+            return
+        fabric = self.ui.combo_fabric.currentText()
+        garment = {'Camiseta negra': '#000000', 'Camiseta blanca': '#ffffff',
+                   'Camiseta de color': self.garment_knockout_color}.get(fabric) or '#808080'
+        width = self.ui.spin_width.value()
+        for name, button in self.ui.style_buttons.items():
+            config = dict(presets.DEFAULTS, **FABRICS[fabric])
+            config.update(STYLES[name], garment_color=self.garment_knockout_color)
+            args = {key: value for key, value in config.items() if key in (
+                'knockout_black', 'knockout_white', 'knockout_garment', 'black_tolerance', 'white_tolerance',
+                'garment_color', 'garment_tolerance', 'tone_floor', 'tone_invert', 'antialias',
+                'halftone_entire', 'shape_name', 'angle')}
+            args['lpi'] = config['lpi']
+            if args['knockout_garment'] and not args['garment_color']:
+                args['knockout_garment'] = False
+            try:
+                sample = previews.sample(self.source_image, args, width)
+            except Exception:
+                button.setIcon(QIcon())
+                continue
+            backed = Image.new('RGBA', sample.size, garment)
+            backed.alpha_composite(sample)
+            button.setIcon(QIcon(QPixmap.fromImage(ImageQt(backed))))
 
     def apply_simple(self, *_):
         fabric = self.ui.combo_fabric.currentText()
@@ -138,7 +178,7 @@ class HalftoneApp:
             if isinstance(widget, QCheckBox):
                 values[key] = widget.isChecked()
             elif isinstance(widget, QComboBox):
-                values[key] = widget.currentText() if key == 'shape_name' else widget.currentData()
+                values[key] = widget.currentData()
             else:
                 values[key] = widget.value()
         values['custom_mask_path'] = self.custom_mask_path
@@ -159,7 +199,7 @@ class HalftoneApp:
                     if isinstance(widget, QCheckBox):
                         widget.setChecked(values[key])
                     elif isinstance(widget, QComboBox):
-                        index = widget.findText(values[key]) if key == 'shape_name' else widget.findData(values[key])
+                        index = widget.findData(values[key])
                         widget.setCurrentIndex(index)
                     else:
                         widget.setValue(values[key])
@@ -172,8 +212,8 @@ class HalftoneApp:
                 self.ui.lbl_garment_color.setText(self.garment_knockout_color)
             else:
                 self.ui.btn_garment_color.setStyleSheet('')
-                self.ui.lbl_garment_color.setText('No color')
-            self.ui.lbl_mask_status.setText('Custom mask loaded.' if mask else 'No custom mask loaded.')
+                self.ui.lbl_garment_color.setText('Sin color')
+            self.ui.lbl_mask_status.setText('Forma cargada.' if mask else 'Lo negro se imprime; lo blanco deja ver la tela.')
             self.on_garment_changed()
             self.on_settings_changed()
         finally:
@@ -185,7 +225,7 @@ class HalftoneApp:
             self.apply_config(dict(presets.DEFAULTS, **presets.BUILTINS[name]))
 
     def save_preset(self):
-        path, _ = QFileDialog.getSaveFileName(self.ui, 'Save settings preset', 'My_DTF_Preset.json', 'Preset (*.json)')
+        path, _ = QFileDialog.getSaveFileName(self.ui, 'Guardar configuración', 'My_DTF_Preset.json', 'Preset (*.json)')
         if not path:
             return
         if not path.lower().endswith('.json'):
@@ -193,10 +233,10 @@ class HalftoneApp:
         try:
             presets.save(path, self.config())
         except Exception as error:
-            QMessageBox.warning(self.ui, 'Cannot save preset', str(error))
+            QMessageBox.warning(self.ui, 'No se pudo guardar', str(error))
 
     def load_preset(self):
-        path, _ = QFileDialog.getOpenFileName(self.ui, 'Load settings preset', '', 'Preset (*.json)')
+        path, _ = QFileDialog.getOpenFileName(self.ui, 'Cargar configuración', '', 'Preset (*.json)')
         if not path:
             return
         try:
@@ -209,17 +249,17 @@ class HalftoneApp:
             self.ui.combo_preset.setCurrentIndex(0)
             self.ui.combo_preset.blockSignals(False)
         except Exception as error:
-            QMessageBox.warning(self.ui, 'Cannot load preset', str(error))
+            QMessageBox.warning(self.ui, 'No se pudo cargar', str(error))
 
     def load_image(self):
-        path, _ = QFileDialog.getOpenFileName(self.ui, 'Open Design', '',
+        path, _ = QFileDialog.getOpenFileName(self.ui, 'Abrir arte', '',
                                              'Images (*.png *.jpg *.jpeg *.tif *.tiff)')
         if not path:
             return
         try:
             image = HalftoneProcessor.load_image(path)
         except Exception as error:
-            QMessageBox.warning(self.ui, 'Cannot open design', str(error))
+            QMessageBox.warning(self.ui, 'No se pudo abrir', str(error))
             return
         first_load = self.source_image is None
         self.current_image_path, self.source_image = path, image
@@ -246,28 +286,29 @@ class HalftoneApp:
             self.apply_simple()
         else:
             self.on_settings_changed()
+        self.refresh_thumbnails()
 
     def load_mask(self):
-        path, _ = QFileDialog.getOpenFileName(self.ui, 'Open Custom Shape', '',
+        path, _ = QFileDialog.getOpenFileName(self.ui, 'Abrir mi forma', '',
                                              'Images (*.png *.jpg *.jpeg)')
         if not path:
             return
         try:
             HalftoneProcessor.load_image(path)
         except Exception as error:
-            QMessageBox.warning(self.ui, 'Cannot open mask', str(error))
+            QMessageBox.warning(self.ui, 'No se pudo abrir la forma', str(error))
             return
         self.custom_mask_path = path
-        self.ui.lbl_mask_status.setText('Custom mask loaded. Black = print; white = gap.')
+        self.ui.lbl_mask_status.setText('Forma cargada. Lo negro se imprime; lo blanco no.')
         self.ui.lbl_mask_status.setStyleSheet('color: #00ca8b; font-size: 11px;')
         self.ui.combo_shape.blockSignals(True)
-        self.ui.combo_shape.setCurrentText('custom')
+        self.ui.combo_shape.setCurrentIndex(self.ui.combo_shape.findData('custom'))
         self.ui.combo_shape.blockSignals(False)
         self.on_settings_changed()
 
     def pick_garment_color(self):
         initial = QColor(self.garment_knockout_color) if self.garment_knockout_color else QColor('#111111')
-        color = QColorDialog.getColor(initial, self.ui, 'Pick garment color')
+        color = QColorDialog.getColor(initial, self.ui, 'Color de la camiseta')
         if not color.isValid():
             return
         self.garment_knockout_color = color.name()
@@ -288,17 +329,17 @@ class HalftoneApp:
         self.ui.btn_save.setEnabled(False)
         self.timer.stop()
         self.pending = False
-        if self.ui.combo_shape.currentText() == 'custom' and not self.custom_mask_path:
-            self.ui.lbl_mask_status.setText('Please load a custom mask first.')
-            self.ui.lbl_render_status.setText('Custom shape needs a mask. Export is paused.')
+        if self.ui.combo_shape.currentData() == 'custom' and not self.custom_mask_path:
+            self.ui.lbl_mask_status.setText('Primero sube tu forma.')
+            self.ui.lbl_render_status.setText('Falta tu forma: súbela o elige otra.')
             return
         if self.ui.chk_lpi.isChecked() and self.ui.spin_lpi.value() > self.ui.spin_dpi.value() / 3:
-            self.ui.lbl_render_status.setText('Lower LPI or increase DPI: each pattern cell needs at least 3 pixels.')
+            self.ui.lbl_render_status.setText('La trama es demasiado fina: baja la finura o sube los DPI.')
             return
         if self.source_image is None:
             return
         self.pending = True
-        self.ui.lbl_render_status.setText('Rendering full-resolution print…')
+        self.ui.lbl_render_status.setText('Preparando la imagen…')
         self.timer.start()
 
     def update_controls(self):
@@ -309,23 +350,20 @@ class HalftoneApp:
         self.ui.slider_size.setEnabled(not self.ui.chk_lpi.isChecked())
         cell = (self.ui.spin_dpi.value() / self.ui.spin_lpi.value()
                 if self.ui.chk_lpi.isChecked() else self.ui.slider_size.value())
-        self.ui.lbl_size_val.setText(f'Pattern size: {cell:.1f} px')
-        self.ui.lbl_angle_val.setText(f'Angle: {self.ui.slider_angle.value()}°')
+        self.ui.lbl_size_val.setText(f'Tamaño de la trama: {cell:.1f} px')
+        # Only one way to set the fineness is shown at a time.
+        by_lpi = self.ui.chk_lpi.isChecked()
+        self.ui.lbl_size_val.setVisible(not by_lpi)
+        self.ui.slider_size.setVisible(not by_lpi)
+        self.ui.spin_lpi.setEnabled(by_lpi)
         tones = self.ui.chk_tones.isChecked()
         self.ui.slider_reduction.setEnabled(not tones)
-        self.ui.slider_reduction.setVisible(not tones)
-        self.ui.lbl_reduction.setText('Tone coverage is active · Advanced' if tones else
-                                     f'Ink reduction: {self.ui.slider_reduction.value()}%')
         for slider in (self.ui.slider_shadows, self.ui.slider_midtones, self.ui.slider_lights):
             slider.setEnabled(tones)
-        for key, text in [('shadow_reduction', 'Shadows'), ('midtone_reduction', 'Midtones'),
-                          ('light_reduction', 'Highlights'), ('glow_strength', 'Glow protection'),
-                          ('highlight_strength', 'Highlight protection'), ('detail_strength', 'Detail protection'),
-                          ('black_tolerance', 'Black tolerance'), ('white_tolerance', 'White tolerance'),
-                          ('garment_tolerance', 'Garment tolerance'),
-                          ('haze_threshold', 'Haze threshold'),
-                          ('shadow_boost', 'Shadow boost'), ('tone_floor', 'Shadow dots')]:
-            self.ui.slider_titles[key].setText(f'{text}: {self.ui.config_widgets[key].value()}%')
+        for key, label in self.ui.slider_titles.items():
+            control = texts.BY_KEY[key]
+            label.setText(f"{control['label']}: {self.ui.config_widgets[key].value()}{control['unit']}")
+        self.ui.slider_floor.setEnabled(self.ui.chk_halftone_entire.isChecked())
         self.ui.slider_glow.setEnabled(self.ui.chk_glow.isChecked())
         self.ui.slider_highlights.setEnabled(self.ui.chk_highlights.isChecked())
         self.ui.slider_details.setEnabled(self.ui.chk_details.isChecked())
@@ -334,21 +372,26 @@ class HalftoneApp:
         self.ui.spin_width.setEnabled(self.ui.chk_print_size.isChecked())
         self.ui.spin_dpi.setEnabled(self.ui.chk_print_size.isChecked() or self.ui.chk_lpi.isChecked())
         self.ui.spin_lpi.setEnabled(self.ui.chk_lpi.isChecked())
+        name = self.ui.combo_style.currentText()
+        self.ui.style_buttons[name].setChecked(True)
+        self.ui.lbl_style_help.setText(texts.STYLE_HELP[name])
+        self.ui.lbl_done.setText('Qué se le hace: ' + ' '.join(texts.summary(self.config()))
+                                 if self.source_image is not None else '')
         if self.source_image is not None:
             if self.ui.chk_print_size.isChecked():
                 width = self.ui.spin_width.value()
                 height = width * self.source_image.height / self.source_image.width
                 pixels = round(width / 2.54 * self.ui.spin_dpi.value())
-                self.ui.lbl_print_size.setText(f'{width:.2f} × {height:.2f} cm · {pixels} px wide\nAspect ratio locked.')
+                self.ui.lbl_print_size.setText(f'{width:.2f} × {height:.2f} cm · {pixels} px de ancho. El alto se calcula solo.')
             else:
-                self.ui.lbl_print_size.setText(f'Original pixels: {self.source_image.width} × {self.source_image.height}. Aspect ratio locked.')
+                self.ui.lbl_print_size.setText(f'Tamaño original: {self.source_image.width} × {self.source_image.height} px.')
 
     def settings(self):
         config = self.config()
         dpi = config['output_dpi'] if config['print_size_enabled'] or config['lpi_enabled'] else (
             self.source_image.info.get('dpi', (300, 300))[0] if self.source_image else 300)
         return dict(pattern_size=self.ui.slider_size.value(), angle=self.ui.slider_angle.value(),
-                    shape_name=self.ui.combo_shape.currentText(),
+                    shape_name=self.ui.combo_shape.currentData(),
                     alpha_halftone=self.ui.chk_alpha_halftone.isChecked(),
                     knockout_black=self.ui.chk_knockout.isChecked(),
                     black_tolerance=self.ui.slider_tolerance.value(),
@@ -392,25 +435,25 @@ class HalftoneApp:
             return
         if error:
             self.processed_image = None
-            self.ui.lbl_render_status.setText('Render failed. Adjust settings or reload the file.')
-            QMessageBox.warning(self.ui, 'Render failed', error)
+            self.ui.lbl_render_status.setText('No se pudo preparar. Cambia un ajuste o vuelve a abrir el arte.')
+            QMessageBox.warning(self.ui, 'No se pudo preparar', error)
             return
         self.processed_image = result
         self.refresh_preview()
         issues = HalftoneProcessor.validate_result(result, self.source_image)
         if issues:
-            self.ui.lbl_render_status.setText('Rendered with warnings: ' + '; '.join(issues))
+            self.ui.lbl_render_status.setText('Listo, con avisos: ' + '; '.join(issues))
             self.ui.btn_save.setEnabled(True)
             return
         original_alpha = np.asarray(self.source_image.getchannel('A'), dtype=np.float32).mean()
         result_alpha = np.asarray(result.getchannel('A'), dtype=np.float32).mean()
         change = (1 - result_alpha / original_alpha) * 100 if original_alpha else 0
         dpi = result.info.get('dpi')
-        dpi_text = f'{dpi[0]:.0f} DPI' if dpi else 'DPI unspecified'
-        active = [name for enabled, name in [(self.ui.chk_glow.isChecked(), 'Glow'),
-                  (self.ui.chk_highlights.isChecked(), 'Highlights'), (self.ui.chk_details.isChecked(), 'Fine details')]
+        dpi_text = f'{dpi[0]:.0f} DPI' if dpi else 'DPI sin definir'
+        active = [name for enabled, name in [(self.ui.chk_glow.isChecked(), 'resplandores'),
+                  (self.ui.chk_highlights.isChecked(), 'brillos'), (self.ui.chk_details.isChecked(), 'líneas finas')]
                   if enabled]
-        protections = f" · Protected: {', '.join(active)}" if active else ''
+        protections = f" · Protegido: {', '.join(active)}" if active else ''
         self.ui.lbl_render_status.setText(
             f'{result.width} × {result.height} px · {dpi_text} · Tinta ahorrada: {change:.0f}% aprox.{protections}')
         self.ui.btn_save.setEnabled(True)
@@ -442,7 +485,7 @@ class HalftoneApp:
     def save_image(self):
         if self.processed_image is None or not self.ui.btn_save.isEnabled():
             return
-        path, _ = QFileDialog.getSaveFileName(self.ui, 'Export for RIP', 'DTF_Ready.png',
+        path, _ = QFileDialog.getSaveFileName(self.ui, 'Guardar para imprimir', 'DTF_Ready.png',
                                               'PNG/TIFF (*.png *.tif *.tiff)')
         if not path:
             return
@@ -451,7 +494,7 @@ class HalftoneApp:
         try:
             HalftoneProcessor.save_image(self.processed_image, path)
         except Exception as error:
-            QMessageBox.warning(self.ui, 'Cannot export PNG', str(error))
+            QMessageBox.warning(self.ui, 'No se pudo guardar', str(error))
 
     def shutdown(self):
         self.closing = True
