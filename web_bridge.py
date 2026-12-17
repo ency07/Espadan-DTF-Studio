@@ -4,7 +4,7 @@ import json
 import os
 import tempfile
 import numpy as np
-from PIL import Image, ImageOps
+from PIL import Image, ImageChops, ImageOps
 import presets
 import previews
 import sheet
@@ -14,6 +14,7 @@ from halftone_core import HalftoneProcessor as H
 from simple import FABRICS, STYLES
 
 PREVIEW_DPI = 150
+EDITOR_SIDE = 2000  # the cut-out tools work on a copy no larger than this
 MASK_PATH = os.path.join(tempfile.gettempdir(), 'mi_forma.png')
 _state = {'source': None, 'designs': {}, 'mask': None}
 
@@ -33,8 +34,30 @@ def _png(image, dpi=None):
 
 
 def open_art(data):
-    _state['source'] = _load(data)
+    _state['source'] = _state['original'] = _load(data)
     return {'width': _state['source'].width, 'height': _state['source'].height}
+
+
+def editor_pixels():
+    """Raw RGBA of the untouched art, sized for the cut-out tools."""
+    image = _state['original'].copy()
+    image.thumbnail((EDITOR_SIDE, EDITOR_SIDE), Image.Resampling.LANCZOS)
+    return {'width': image.width, 'height': image.height, 'data': image.tobytes()}
+
+
+def set_cut(width, height, data):
+    """Make transparent what the user removed (255 in the mask). Always starts from the untouched art."""
+    original = _state['original']
+    removed = Image.frombytes('L', (width, height), bytes(data))
+    if not removed.getbbox():
+        _state['source'] = original
+        return False
+    if removed.size != original.size:
+        removed = removed.resize(original.size, Image.Resampling.BILINEAR)
+    result = original.copy()
+    result.putalpha(ImageChops.multiply(original.getchannel('A'), ImageOps.invert(removed)))
+    _state['source'] = result
+    return True
 
 
 def config(options):
@@ -148,7 +171,7 @@ def render(options, final, show_removed=False, tiff=False):
         args['min_dot_px'] = min(args['min_dot_px'], 2)
     result = H.process_image(_state['source'], **args)
     if show_removed and not final:
-        before = np.asarray(_state['source'].resize(result.size, Image.Resampling.LANCZOS))[:, :, 3]
+        before = np.asarray(_state['original'].resize(result.size, Image.Resampling.LANCZOS))[:, :, 3]
         pixels = np.asarray(result).copy()
         removed = (before > 0) & (pixels[:, :, 3].astype(np.int16) + 10 < before)
         pixels[removed] = (255, 60, 60, 255)
@@ -162,7 +185,7 @@ def render(options, final, show_removed=False, tiff=False):
 
 def original():
     """The art as it came, sized for the screen, to compare."""
-    image = _state['source'].copy()
+    image = _state['original'].copy()
     image.thumbnail((1600, 1600))
     return _png(image)
 

@@ -1,3 +1,5 @@
+import { createEditor } from './editor.js';
+
 const $ = id => document.getElementById(id);
 const worker = new Worker('worker.js', { type: 'module' });
 const pending = new Map();
@@ -6,6 +8,8 @@ const designs = [];
 let finish = 'none', finishImages = {};
 let spec = null, style = 'Sólido limpio', advanced = {}, effective = {}, originalUrl = null, thumbTimer = 0;
 const inputs = new Map();
+const editor = createEditor();
+let editing = false;
 
 function status(text, kind = '') { $('status').textContent = text; $('status').className = kind; }
 
@@ -45,11 +49,14 @@ async function start() {
     item.append(Object.assign(document.createElement('b'), { textContent: title + '. ' }), text);
     return item;
   }));
+  $('guide').querySelector('ol').append(Object.assign(document.createElement('li'),
+    { textContent: 'Si hay fondo o manchas que sobran, usa "Editar recorte" (paso 2).' }));
   drawStyles();
   for (const [value, text] of spec.amounts) $('amount').add(new Option(text, value));
   $('amount').value = 2;
   drawFinishes();
   drawControls();
+  showTab('basic');
   for (const [key, label] of Object.entries(spec.recipes)) $('recipe').add(new Option(label, key));
   await sync();
   $('art').disabled = $('designs').disabled = $('load').disabled = $('mask').disabled = false;
@@ -119,9 +126,27 @@ function format(control, value) {
   return control.step < 1 ? Number(value).toFixed(2) + control.unit : Math.round(value) + control.unit;
 }
 
+function drawTabs() {
+  const tabs = [['basic', 'Pasos básicos'], ...spec.groups];
+  $('tabs').replaceChildren(...tabs.map(([id, title]) => {
+    const button = Object.assign(document.createElement('button'), { type: 'button', textContent: title });
+    button.setAttribute('aria-pressed', String(id === document.body.dataset.tab));
+    button.onclick = () => showTab(id);
+    return button;
+  }));
+}
+
+function showTab(id) {
+  document.body.dataset.tab = id;
+  drawTabs();
+  for (const group of $('controls').children) group.hidden = group.dataset.group !== id;
+  $('mask-box').hidden = id !== 'trama';
+}
+
 function drawControls() {
   $('controls').replaceChildren(...spec.groups.map(([id, title]) => {
     const group = document.createElement('fieldset');
+    group.dataset.group = id;
     group.append(Object.assign(document.createElement('legend'), { textContent: title }));
     for (const control of spec.controls.filter(c => c.group === id)) {
       const box = document.createElement('div'), label = document.createElement('label');
@@ -179,6 +204,8 @@ function garment() {
 
 function buttons() {
   $('print').disabled = $('vector').disabled = $('tiff').disabled = $('save').disabled = !art || busy > 0;
+  $('edit-cut').disabled = !art || busy > 0;
+  $('cut-done').disabled = busy > 0;
   $('quote').disabled = $('sheets').disabled = !designs.length || busy > 0;
 }
 
@@ -202,14 +229,15 @@ function download(bytes, name, type = 'image/png') {
 function quality() {
   if (!art) return;
   const dpi = art.width / (options().width_cm / 2.54);
-  const [text, color] = dpi >= 200 ? [`Calidad del arte a este tamaño: buena (${dpi.toFixed(0)} DPI reales).`, '#00ca8b']
-    : dpi >= 150 ? [`Calidad justa (${dpi.toFixed(0)} DPI reales). Mejor un arte más grande.`, '#ffb84d']
-    : [`Arte muy pequeño (${dpi.toFixed(0)} DPI reales): saldrá borroso.`, '#ff6b6b'];
-  $('quality').textContent = text; $('quality').style.color = color;
+  const [text, level] = dpi >= 200 ? [`Calidad del arte a este tamaño: buena (${dpi.toFixed(0)} DPI reales).`, 'good']
+    : dpi >= 150 ? [`Calidad justa (${dpi.toFixed(0)} DPI reales). Mejor un arte más grande.`, 'mid']
+    : [`Arte muy pequeño (${dpi.toFixed(0)} DPI reales): saldrá borroso.`, 'bad'];
+  $('quality').textContent = text; $('quality').className = level;
+  $('head-info').textContent = `${art.name} · ${options().width_cm} cm · ${dpi.toFixed(0)} DPI reales`;
 }
 
 function show(url) {
-  $('preview').src = url; $('preview').hidden = false;
+  $('preview').src = url; $('preview').hidden = editing;
   $('stage').querySelector('p')?.remove();
 }
 
@@ -236,6 +264,9 @@ $('art').onchange = async () => {
   const file = $('art').files[0];
   if (!file) return;
   await run('Abriendo el arte…', async () => {
+    leaveEditor();
+    editor.unload();
+    $('cut-info').textContent = '';
     art = await call('open_art', [], await file.arrayBuffer());
     art.name = file.name.replace(/\.[^.]+$/, '');
     $('file-info').textContent = `${file.name} · ${art.width} × ${art.height} px`;
@@ -291,14 +322,82 @@ $('load').onchange = async () => {
   preview();
 };
 
-$('print').onclick = () => run('Generando el archivo… puede tardar.', async () => {
+function leaveEditor() {
+  editing = false;
+  document.body.classList.remove('editing');
+  editor.hide();
+  $('cut-bar').hidden = true;
+  $('view-toggles').hidden = false;
+  $('preview').hidden = !$('preview').getAttribute('src');
+}
+
+$('edit-cut').onclick = () => run('Preparando el recorte…', async () => {
+  if (!editor.loaded) editor.load(await call('editor_pixels'));
+  editing = true;
+  document.body.classList.add('editing');
+  $('preview').hidden = true;
+  $('view-toggles').hidden = true;
+  $('cut-bar').hidden = false;
+  editor.show();
+  $('stage').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+});
+
+async function commitCut() {
+  const cut = editor.loaded && editor.commit();
+  leaveEditor();
+  if (!cut) return false;
+  await call('set_cut', [cut.width, cut.height], cut.mask.buffer);
+  $('cut-info').textContent = cut.percent ? `Recorte aplicado: se quitó el ${cut.percent.toFixed(0)}% de la imagen.` : '';
+  return true;
+}
+
+$('cut-done').onclick = async () => {
+  let changed = false;
+  await run('Aplicando el recorte…', async () => { changed = await commitCut(); });
+  if (changed) { preview(); drawSamples(); drawFinishSamples(); }
+};
+
+// Downloads always include a cut that is still open in the editor.
+async function withCut(message, task) {
+  await run(message, async () => { if (editing && await commitCut()) { preview(); drawSamples(); drawFinishSamples(); } await task(); });
+}
+
+for (const button of document.querySelectorAll('[data-go]')) button.onclick = () => {
+  document.body.dataset.tool = button.dataset.go;
+  for (const other of document.querySelectorAll('[data-go]')) other.setAttribute('aria-pressed', String(other === button));
+};
+for (const button of document.querySelectorAll('[data-mode-go]')) button.onclick = () => {
+  document.body.dataset.mode = button.dataset.modeGo;
+  for (const other of document.querySelectorAll('[data-mode-go]')) other.setAttribute('aria-pressed', String(other === button));
+};
+for (const button of document.querySelectorAll('[data-step-go]')) button.onclick = () => showStep(button.dataset.stepGo);
+function showStep(number) {
+  document.body.dataset.step = number;
+  for (const button of document.querySelectorAll('[data-step-go]')) button.setAttribute('aria-pressed', String(button.dataset.stepGo === number));
+}
+showStep('1');
+
+function themeLabel() { $('theme').textContent = document.documentElement.dataset.theme === 'dark' ? 'Tema claro' : 'Tema oscuro'; }
+$('theme').onclick = () => {
+  const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = next;
+  try { localStorage.setItem('tema', next); } catch {}
+  themeLabel();
+};
+themeLabel();
+$('help').onclick = () => {
+  $('guide').hidden = !$('guide').hidden;
+  $('help').setAttribute('aria-expanded', String(!$('guide').hidden));
+};
+
+$('print').onclick = () => withCut('Generando el archivo… puede tardar.', async () => {
   download(await call('render', [options(), true]), art.name + '_imprimir.png');
 });
-$('tiff').onclick = () => run('Generando el TIFF… puede tardar.', async () => {
+$('tiff').onclick = () => withCut('Generando el TIFF… puede tardar.', async () => {
   download(await call('render', [options(), true, false, true]), art.name + '_imprimir.tif', 'image/tiff');
 });
 
-$('vector').onclick = () => run('Preparando para Vector Magic…', async () => {
+$('vector').onclick = () => withCut('Preparando para Vector Magic…', async () => {
   const [png, colors] = await call('vector', [options(), $('shape').value || null]);
   download(png, art.name + '_vector_magic.png');
   const box = $('palette');

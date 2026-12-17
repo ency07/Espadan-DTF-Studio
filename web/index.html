@@ -4,83 +4,166 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Espadan DTF Studio</title>
+<script>
+  // Theme before first paint: the saved one, else the device's.
+  let saved; try { saved = localStorage.getItem('tema'); } catch {}
+  document.documentElement.dataset.theme = saved || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+</script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=Instrument+Sans:wght@400;600&family=Space+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
-<body>
-<header><h1>Espadan DTF Studio</h1><p id="status" role="status">Cargando el motor… la primera vez tarda un poco.</p></header>
-<main>
-  <details class="panel wide" id="guide"><summary>¿Cómo se usa?</summary><ol></ol></details>
+<body data-tool="preparar" data-mode="easy" data-tab="basic" data-step="1">
+<header>
+  <div class="bar">
+    <div class="brand"><span class="logo" aria-hidden="true">E</span>
+      <div><h1>Espadan DTF Studio</h1><p id="status" role="status">Cargando el motor… la primera vez tarda un poco.</p></div></div>
+    <nav class="tools-nav" aria-label="Herramientas del estudio">
+      <button type="button" data-go="preparar" aria-pressed="true">Preparar arte</button>
+      <button type="button" data-go="vector" aria-pressed="false">Vector Magic</button>
+      <button type="button" data-go="hoja" aria-pressed="false">Hoja y costos</button>
+    </nav>
+    <div class="header-end">
+      <div class="switch" role="group" aria-label="Nivel">
+        <button type="button" data-mode-go="easy" aria-pressed="true">Modo Fácil</button>
+        <button type="button" data-mode-go="expert" aria-pressed="false">Modo Experto</button>
+      </div>
+      <button type="button" id="theme"></button>
+      <button type="button" id="help" aria-expanded="false">¿Cómo se usa?</button>
+    </div>
+  </div>
+  <div id="guide" hidden><ol></ol></div>
+</header>
 
-  <section class="panel steps">
-    <h2>1. Tu arte</h2>
-    <label class="file">Abrir arte<input id="art" type="file" accept="image/png,image/jpeg,image/webp,image/tiff" disabled></label>
-    <p id="file-info" class="hint">PNG o JPG. La imagen no sale de tu equipo.</p>
-    <p id="quality" class="hint"></p>
+<main id="panel-preparar" class="workbench">
+  <div class="tabs" role="group" aria-label="Categorías de ajuste" id="tabs"></div>
 
-    <h2>2. ¿En qué camiseta?</h2>
-    <label>Color de la camiseta<select id="fabric">
-      <option>Camiseta negra</option><option>Camiseta blanca</option>
-      <option>Camiseta de color</option><option>No quitar ningún color</option></select></label>
-    <p class="hint" data-help="fabric"></p>
-    <label id="color-row" hidden>Elige el color<input id="color" type="color" value="#1f3a5f"></label>
-    <label class="check"><input id="edge" type="checkbox" checked> Quitar solo el fondo</label>
-    <p class="hint" data-help="edge"></p>
-
-    <h2>3. ¿Qué estilo?</h2>
-    <div id="styles" role="radiogroup" aria-label="Estilo"></div>
-    <p id="style-help" class="hint"></p>
-
-    <h2>4. ¿De qué tamaño?</h2>
-    <label>Ancho del estampado (cm)<input id="width" type="number" min="3" max="60" value="28" inputmode="decimal"></label>
-    <p class="hint" data-help="width"></p>
-    <label>Recortar la orilla<select id="choke"><option value="0">No</option><option value="1" selected>Un poco</option><option value="2">Medio</option><option value="3">Bastante</option></select></label>
-    <p class="hint" data-help="choke"></p>
-
-    <h2>5. ¿Qué borde?</h2>
-    <p class="hint" data-help="finish"></p>
-    <div id="finishes" class="thumbs" role="radiogroup" aria-label="Borde"></div>
-    <p id="finish-help" class="hint"></p>
-    <label>¿Cuánto?<select id="amount"></select></label>
+  <section class="steps" aria-label="Pasos guiados">
+    <nav class="pills" aria-label="Pasos">
+      <button type="button" data-step-go="1">1. Arte</button><button type="button" data-step-go="2">2. Recorte</button>
+      <button type="button" data-step-go="3">3. Camiseta</button><button type="button" data-step-go="4">4. Estilo</button>
+      <button type="button" data-step-go="5">5. Borde</button><button type="button" data-step-go="6">6. Tamaño</button>
+    </nav>
+    <article class="card step" data-step="1">
+      <h2>1. Tu arte</h2>
+      <label class="file">Abrir arte<input id="art" type="file" accept="image/png,image/jpeg,image/webp,image/tiff" disabled></label>
+      <p id="file-info" class="hint">PNG o JPG. La imagen no sale de tu equipo.</p>
+      <p id="quality"></p>
+    </article>
+    <article class="card step" data-step="2">
+      <h2>2. ¿Quitar algo? <small>Opcional</small></h2>
+      <p class="hint">Borra fondos o manchas con varita, a mano alzada o pincel.</p>
+      <button type="button" id="edit-cut" disabled>Editar recorte</button>
+      <p id="cut-info" class="hint"></p>
+    </article>
+    <article class="card step" data-step="3">
+      <h2>3. ¿En qué camiseta?</h2>
+      <label>Color de la camiseta<select id="fabric">
+        <option>Camiseta negra</option><option>Camiseta blanca</option>
+        <option>Camiseta de color</option><option>No quitar ningún color</option></select></label>
+      <p class="hint" data-help="fabric"></p>
+      <label id="color-row" hidden>Elige el color<input id="color" type="color" value="#1f3a5f"></label>
+      <label class="check"><input id="edge" type="checkbox" checked> Quitar solo el fondo</label>
+      <p class="hint" data-help="edge"></p>
+    </article>
+    <article class="card step" data-step="4">
+      <h2>4. ¿Qué estilo?</h2>
+      <div id="styles" class="thumbs" role="radiogroup" aria-label="Estilo"></div>
+      <p id="style-help" class="hint"></p>
+    </article>
+    <article class="card step" data-step="5">
+      <h2>5. ¿Qué borde?</h2>
+      <p class="hint" data-help="finish"></p>
+      <div id="finishes" class="thumbs" role="radiogroup" aria-label="Borde"></div>
+      <p id="finish-help" class="hint"></p>
+      <label>¿Cuánto?<select id="amount"></select></label>
+    </article>
+    <article class="card step" data-step="6">
+      <h2>6. ¿De qué tamaño?</h2>
+      <label>Ancho del estampado (cm)<input id="width" type="number" min="3" max="60" value="28" inputmode="decimal"></label>
+      <p class="hint" data-help="width"></p>
+      <label>Recortar la orilla<select id="choke"><option value="0">No</option><option value="1" selected>Un poco</option><option value="2">Medio</option><option value="3">Bastante</option></select></label>
+      <p class="hint" data-help="choke"></p>
+    </article>
   </section>
 
-  <section class="panel view">
-    <div id="stage"><p class="hint">Abre un arte para verlo aquí.</p><img id="preview" alt="Vista previa del estampado" hidden></div>
-    <div class="toggles">
+  <section class="view card" aria-label="Vista previa">
+    <div class="view-head"><span id="head-info">Sin arte</span><span class="mono">Sale a 300 DPI</span></div>
+    <div id="stage"><p class="hint">Abre un arte para verlo aquí.</p><img id="preview" alt="Vista previa del estampado" hidden><canvas id="editor" hidden aria-label="Editor de recorte"></canvas></div>
+
+    <div id="cut-bar" hidden>
+      <div class="row" role="group" aria-label="Herramienta">
+        <button type="button" data-tool="wand" aria-pressed="true">Varita</button>
+        <button type="button" data-tool="lasso" aria-pressed="false">A mano</button>
+        <button type="button" data-tool="erase" aria-pressed="false">Pincel borrar</button>
+        <button type="button" data-tool="restore" aria-pressed="false">Pincel recuperar</button>
+        <button type="button" data-tool="move" aria-pressed="false">Mover</button>
+      </div>
+      <p id="tool-help" class="hint"></p>
+      <div class="row">
+        <span class="switch" role="group" aria-label="Sumar o restar" id="combine">
+          <button type="button" data-add="1" aria-pressed="true">+ Sumar</button><button type="button" data-add="0" aria-pressed="false">− Restar</button>
+        </span>
+        <label class="slider" id="tolerance-box">Sensibilidad <input id="tolerance" type="range" min="5" max="120" value="40"></label>
+        <label class="slider" id="size-box" hidden>Grosor <input id="size" type="range" min="3" max="80" value="18"></label>
+      </div>
+      <div class="row">
+        <button type="button" id="cut-remove" class="primary">Quitar lo marcado</button>
+        <button type="button" id="cut-keep">Conservar</button>
+        <button type="button" id="cut-deselect">Deseleccionar</button>
+        <button type="button" id="cut-undo">Deshacer</button>
+        <button type="button" id="cut-reset">Empezar de nuevo</button>
+      </div>
+      <div class="row">
+        <button type="button" id="zoom-out" aria-label="Alejar">−</button><span id="zoom-value" class="mono">100%</span>
+        <button type="button" id="zoom-in" aria-label="Acercar">+</button>
+        <label class="check"><input id="show-cut" type="checkbox"> Ver lo quitado en rojo</label>
+        <button type="button" id="cut-done" class="primary">Terminar recorte</button>
+      </div>
+    </div>
+
+    <div id="view-toggles" class="row">
       <label class="check"><input id="compare" type="checkbox"> Ver original</label>
       <label class="check"><input id="removed" type="checkbox"> Marcar en rojo lo que se quita</label>
       <label class="check"><input id="zoom" type="checkbox"> Ver de cerca</label>
     </div>
     <p class="hint">Vista rápida y aproximada. El archivo que descargas sale en alta calidad.</p>
-    <div id="done-box" hidden><h3>Qué se le hace a tu arte</h3><ul id="done"></ul></div>
-    <div class="actions">
-      <button id="print" class="primary" disabled>Descargar para imprimir (PNG)</button>
-      <button id="tiff" disabled>Descargar en TIFF</button>
-    </div>
   </section>
 
-  <details class="panel wide" id="advanced"><summary>Ajustes avanzados (opcional)</summary>
-    <p class="hint">Cambia una cosa a la vez y mira la vista previa. Si algo sale raro, toca "Volver a lo recomendado".</p>
-    <div class="actions">
-      <label>Recetas listas<select id="recipe"><option value="">Elegir…</option></select></label>
+  <aside class="side" aria-label="Resumen y descarga">
+    <article class="card">
+      <div id="done-box" hidden><h2>Qué se le hace a tu arte</h2><ul id="done"></ul></div>
+      <label>Recetas listas (opcional)<select id="recipe"><option value="">Elegir…</option></select></label>
+      <div class="export">
+        <button id="print" class="primary" disabled>Descargar para imprimir (PNG)</button>
+        <button id="tiff" disabled>Descargar en TIFF</button>
+      </div>
+    </article>
+  </aside>
+
+  <section class="expert card" aria-label="Ajustes avanzados">
+    <p class="hint">Cambia una cosa a la vez y mira la vista previa.</p>
+    <div id="controls"></div>
+    <div id="mask-box">
+      <label class="file">Subir mi propia forma<input id="mask" type="file" accept="image/png,image/jpeg" disabled></label>
+      <p class="hint">Una imagen pequeña: lo negro se imprime, lo blanco deja ver la tela.</p>
     </div>
-    <div class="actions">
+    <div class="row">
       <button id="reset">Volver a lo recomendado</button>
       <button id="save" disabled>Guardar configuración</button>
       <label class="file">Cargar configuración<input id="load" type="file" accept="application/json,.json" disabled></label>
     </div>
-    <div id="controls" class="groups"></div>
-    <label class="file">Subir mi propia forma<input id="mask" type="file" accept="image/png,image/jpeg" disabled></label>
-    <p class="hint">Una imagen pequeña: lo negro se imprime, lo blanco deja ver la tela.</p>
-  </details>
+  </section>
+</main>
 
-  <details class="panel wide"><summary>Para Vector Magic</summary>
+<main class="pages">
+  <section class="card single" id="panel-vector"><h2>Para Vector Magic</h2>
     <p class="hint">Quita el fondo sin trama fina, para convertirlo a vector.</p>
     <label>¿Cómo lo quieres?<select id="shape"><option value="">Limpio (colores originales)</option><option value="line">Líneas gruesas</option><option value="wave">Líneas onduladas</option><option value="dot">Puntos gruesos</option></select></label>
     <button id="vector" disabled>Descargar para Vector Magic</button>
     <div id="palette"></div>
-  </details>
+  </section>
 
-  <details class="panel wide"><summary>Hoja de film y costos</summary>
+  <section class="card single" id="panel-hoja"><h2>Hoja de film y costos</h2>
     <p class="hint">Junta varios diseños ya preparados en una sola tira de film y calcula cuánto cuesta.</p>
     <label class="file">Agregar diseños ya preparados<input id="designs" type="file" accept="image/png,image/tiff" multiple disabled></label>
     <ul id="list"></ul>
@@ -94,8 +177,8 @@
     <label class="check"><input id="mirror" type="checkbox"> Exportar en espejo (solo si la maquila lo pide)</label>
     <div class="actions"><button id="quote" disabled>Calcular</button><button id="sheets" disabled>Descargar hojas</button></div>
     <div id="summary"></div>
-  </details>
+  </section>
 </main>
-<script src="app.js"></script>
+<script type="module" src="app.js"></script>
 </body>
 </html>

@@ -1,0 +1,153 @@
+// The cut-out editor: draws the art on a canvas and turns pointer input into flags (see cut.js).
+import { SEL, CUT, KEEP, wand, polygon, select, apply, deselect, brush, cutMask, History } from './cut.js';
+
+const $ = id => document.getElementById(id);
+const HELP = {
+  wand: 'Toca un color: marca en rosado lo parecido que está pegado. Luego Quitar o Conservar.',
+  lasso: 'Rodea una zona con el dedo o el mouse: queda marcada completa, sin importar el color.',
+  erase: 'Pinta para borrar directamente.',
+  restore: 'Pinta para recuperar lo que se quitó.',
+  move: 'Arrastra para moverte por la imagen ampliada.',
+};
+
+export function createEditor() {
+  const canvas = $('editor'), context = canvas.getContext('2d');
+  const history = new History(20);
+  let art = null, width = 0, height = 0, flags = null, image = null;
+  let tool = 'wand', add = true, zoom = 1, drag = null, frame = 0, dirty = false;
+
+  function paint() {
+    frame = 0;
+    const out = image.data, showCut = $('show-cut').checked;
+    for (let p = 0, i = 0; p < flags.length; p++, i += 4) {
+      const f = flags[p];
+      let r = art[i], g = art[i + 1], b = art[i + 2], a = art[i + 3];
+      if (f & CUT) {
+        if (showCut) { r = 255; g = 60; b = 60; a = a >> 1; } else a = 0;
+      }
+      if (f & SEL) { r = (r + 3 * 255) >> 2; g = g >> 2; b = (b + 3 * 200) >> 2; a = 255; }
+      else if (f & KEEP) { r = (3 * r + 40) >> 2; g = (3 * g + 140) >> 2; b = (3 * b + 255) >> 2; }
+      out[i] = r; out[i + 1] = g; out[i + 2] = b; out[i + 3] = a;
+    }
+    context.putImageData(image, 0, 0);
+    if (drag?.points) {
+      context.beginPath();
+      drag.points.forEach(([x, y], n) => (n ? context.lineTo(x, y) : context.moveTo(x, y)));
+      context.lineWidth = Math.max(2, width / canvas.clientWidth * 2);
+      context.strokeStyle = '#1e90ff';
+      context.stroke();
+    }
+  }
+  const redraw = () => { frame ||= requestAnimationFrame(paint); };
+
+  function fit() {
+    const stage = $('stage');
+    const scale = Math.min(stage.clientWidth / width, stage.clientHeight / height) * zoom;
+    canvas.style.width = width * scale + 'px';
+    canvas.style.height = height * scale + 'px';
+    $('zoom-value').textContent = Math.round(zoom * 100) + '%';
+  }
+
+  const point = event => {
+    const box = canvas.getBoundingClientRect();
+    return [(event.clientX - box.left) * width / box.width, (event.clientY - box.top) * height / box.height];
+  };
+  const radius = () => Number($('size').value) * width / 800;
+  const remember = () => { history.push(flags); dirty = true; };
+
+  canvas.addEventListener('pointerdown', event => {
+    if (event.button > 0) return;
+    const [x, y] = point(event);
+    if (tool === 'move') {
+      if (event.pointerType === 'mouse') drag = { pan: [event.clientX, event.clientY] };
+    } else if (tool === 'wand') {
+      const px = Math.min(width - 1, Math.max(0, Math.floor(x))), py = Math.min(height - 1, Math.max(0, Math.floor(y)));
+      remember();
+      select(flags, wand(art, width, height, px, py, Number($('tolerance').value)), add);
+      redraw();
+      return;
+    } else if (tool === 'lasso') {
+      drag = { points: [[x, y]] };
+    } else {
+      remember();
+      drag = { last: [x, y] };
+      brush(flags, width, height, [x, y], [x, y], radius(), tool === 'erase');
+      redraw();
+    }
+    canvas.setPointerCapture(event.pointerId);
+  });
+  canvas.addEventListener('pointermove', event => {
+    if (!drag) return;
+    if (drag.pan) {
+      $('stage').scrollBy(drag.pan[0] - event.clientX, drag.pan[1] - event.clientY);
+      drag.pan = [event.clientX, event.clientY];
+      return;
+    }
+    const at = point(event);
+    if (drag.points) drag.points.push(at);
+    else { brush(flags, width, height, drag.last, at, radius(), tool === 'erase'); drag.last = at; }
+    redraw();
+  });
+  const finish = () => {
+    if (drag?.points && drag.points.length > 2) {
+      remember();
+      select(flags, polygon(drag.points, width, height), add);
+    }
+    drag = null;
+    if (flags) redraw();
+  };
+  canvas.addEventListener('pointerup', finish);
+  canvas.addEventListener('pointercancel', () => { drag = null; if (flags) redraw(); });
+
+  function choose(name) {
+    tool = name;
+    for (const button of document.querySelectorAll('[data-tool]')) {
+      if (button.tagName === 'BUTTON') button.setAttribute('aria-pressed', String(button.dataset.tool === name));
+    }
+    $('tool-help').textContent = HELP[name];
+    $('combine').hidden = !(name === 'wand' || name === 'lasso');
+    $('tolerance-box').hidden = name !== 'wand';
+    $('size-box').hidden = !(name === 'erase' || name === 'restore');
+    canvas.classList.toggle('moving', name === 'move');
+  }
+
+  for (const button of document.querySelectorAll('button[data-tool]')) button.onclick = () => choose(button.dataset.tool);
+  for (const button of document.querySelectorAll('[data-add]')) button.onclick = () => {
+    add = button.dataset.add === '1';
+    for (const other of document.querySelectorAll('[data-add]')) other.setAttribute('aria-pressed', String(other === button));
+  };
+  const act = change => () => { remember(); change(); redraw(); };
+  $('cut-remove').onclick = act(() => apply(flags, 'remove'));
+  $('cut-keep').onclick = act(() => apply(flags, 'keep'));
+  $('cut-deselect').onclick = act(() => deselect(flags));
+  $('cut-reset').onclick = act(() => flags.fill(0));
+  $('cut-undo').onclick = () => { if (history.undo(flags)) { dirty = true; redraw(); } };
+  $('zoom-in').onclick = () => { zoom = Math.min(8, zoom * 1.5); fit(); };
+  $('zoom-out').onclick = () => { zoom = Math.max(1, zoom / 1.5); fit(); };
+  $('show-cut').onchange = redraw;
+  addEventListener('resize', () => { if (!canvas.hidden) fit(); });
+  choose('wand');
+
+  return {
+    get loaded() { return Boolean(art); },
+    /** pixels: {width, height, data} of the untouched art. */
+    load(pixels) {
+      ({ width, height } = pixels);
+      art = pixels.data;
+      flags = new Uint8Array(width * height);
+      canvas.width = width; canvas.height = height;
+      image = context.createImageData(width, height);
+      history.clear(); zoom = 1; dirty = false;
+    },
+    unload() { art = flags = image = null; },
+    show() { canvas.hidden = false; fit(); paint(); },
+    hide() { canvas.hidden = true; },
+    /** The mask to apply, or null when nothing changed since the last call. */
+    commit() {
+      if (!dirty) return null;
+      dirty = false;
+      deselect(flags);
+      return { width, height, mask: cutMask(flags), percent: flags.reduce((n, f) => n + (f & CUT ? 1 : 0), 0) / flags.length * 100 };
+    },
+  };
+}

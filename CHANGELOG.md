@@ -1,5 +1,10 @@
 # Changelog — Espadan DTF Studio Pro Edition
 
+## 0.009 (web)
+- Recorte: varita con sensibilidad, mano alzada (sumar/restar), pinceles de borrar y recuperar, conservar, deshacer y zoom.
+- Pantalla nueva según el diseño "Pressroom": modos Fácil y Experto, pestañas y vista de celular.
+- Tema claro y oscuro.
+
 ## 0.008 — Acabado de borde
 
 - Nuevo paso "¿Qué borde?": recto, desgastado, viñeta, brochazos o salpicado, en tres intensidades, con muestra de tu arte.

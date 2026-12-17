@@ -74,3 +74,38 @@ class WebBridgeTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class RecorteTest(unittest.TestCase):
+    def setUp(self):
+        import io
+        from PIL import Image
+        buffer = io.BytesIO()
+        Image.new('RGBA', (40, 20), (200, 30, 30, 255)).save(buffer, 'PNG')
+        web_bridge.open_art(buffer.getvalue())
+
+    def alpha(self, x):
+        return web_bridge._state['source'].getpixel((x, 10))[3]
+
+    def test_el_recorte_quita_y_se_puede_devolver(self):
+        pixels = web_bridge.editor_pixels()
+        self.assertEqual((pixels['width'], pixels['height'], len(pixels['data'])), (40, 20, 40 * 20 * 4))
+        mask = bytearray(40 * 20)
+        for y in range(20):
+            mask[y * 40:y * 40 + 20] = b'\xff' * 20
+        web_bridge.set_cut(40, 20, bytes(mask))
+        self.assertEqual((self.alpha(5), self.alpha(35)), (0, 255))
+        web_bridge.set_cut(40, 20, bytes(40 * 20))
+        self.assertEqual(self.alpha(5), 255)
+
+    def test_arte_grande_se_edita_reducido(self):
+        import io
+        from PIL import Image
+        buffer = io.BytesIO()
+        Image.new('RGBA', (4000, 1000), (1, 2, 3, 255)).save(buffer, 'PNG')
+        web_bridge.open_art(buffer.getvalue())
+        pixels = web_bridge.editor_pixels()
+        self.assertEqual((pixels['width'], pixels['height']), (2000, 500))
+        web_bridge.set_cut(2000, 500, b'\xff' * (2000 * 500))
+        self.assertEqual(web_bridge._state['source'].size, (4000, 1000))
+        self.assertEqual(web_bridge._state['source'].getextrema()[3], (0, 0))
