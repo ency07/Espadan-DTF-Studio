@@ -164,6 +164,14 @@ export function createEditor() {
       redraw();
       return true;
     },
+    /** The marked part as a mask, unmarking it. Null when nothing is marked. */
+    takeMarked() {
+      if (!marked()) { $('tool-help').textContent = 'No hay nada marcado. Toca primero la zona: se pone rosada.'; return null; }
+      const mask = flags.map(f => (f & SEL ? 255 : 0));
+      deselect(flags);
+      redraw();
+      return { width, height, mask };
+    },
     /** False, once, when there is a marked zone that was neither removed nor kept. */
     canLeave() {
       if (!flags || warned || !marked()) return true;

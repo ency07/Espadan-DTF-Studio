@@ -1,5 +1,10 @@
 # Changelog — Espadan DTF Studio Pro Edition
 
+## Trama en una zona
+
+- Paso 4: se marca una parte del arte (varita o a mano) y esa parte lleva otra forma y tamaño de punto, o queda a color lleno.
+- La zona no se guarda en los preajustes: pertenece a cada arte.
+
 ## Quitar fondo con un clic
 
 - Paso 2: botón "Quitar fondo" para fondos de un solo color (negro, blanco, amarillo...). No entra en las formas cerradas y se deshace en "Editar recorte".

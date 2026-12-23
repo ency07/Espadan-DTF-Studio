@@ -19,7 +19,11 @@ PREVIEW_DPI = 150
 EDITOR_SIDE = 2000  # the cut-out tools work on a copy no larger than this
 MASK_PATH = os.path.join(tempfile.gettempdir(), 'mi_forma.png')
 TEXTURE_PATH = os.path.join(tempfile.gettempdir(), 'mi_textura.png')
-_state = {'source': None, 'designs': {}, 'mask': None, 'texture': None}
+_state = {'source': None, 'designs': {}, 'mask': None, 'texture': None, 'zone': None}
+
+# The screen of the marked zone: ángulo per shape, lines per inch per size.
+ZONE_ANGLES = {'solid': 0, 'dot': 22, 'line': 45, 'square': 45, 'diamond': 45}
+ZONE_SIZES = {'grueso': 15, 'medio': 25, 'fino': 35}
 
 
 def _load(data):
@@ -36,6 +40,7 @@ def _png(image, dpi=None):
 
 
 def open_art(data):
+    _state['zone'] = None
     _state['source'] = _state['original'] = _load(data)
     return {'width': _state['source'].width, 'height': _state['source'].height}
 
@@ -45,6 +50,27 @@ def editor_pixels():
     image = _state['original'].copy()
     image.thumbnail((EDITOR_SIDE, EDITOR_SIDE), Image.Resampling.LANCZOS)
     return {'width': image.width, 'height': image.height, 'data': image.tobytes()}
+
+
+def set_zone(width, height, data):
+    """The part of the art (255 in the mask) that gets its own screen."""
+    zone = Image.frombytes('L', (width, height), bytes(data))
+    _state['zone'] = zone if zone.getbbox() else None
+    return _state['zone'] is not None
+
+
+def clear_zone():
+    _state['zone'] = None
+
+
+def zone_args(options):
+    if _state['zone'] is None:
+        return {}
+    shape = options.get('zone_shape') or 'line'
+    if shape not in ZONE_ANGLES:
+        raise ValueError('Esa trama de zona no existe.')
+    return {'zone_mask': _state['zone'], 'zone_shape': shape, 'zone_angle': ZONE_ANGLES[shape],
+            'zone_lpi': ZONE_SIZES[options.get('zone_size') or 'medio']}
 
 
 def set_cut(width, height, data):
@@ -101,7 +127,10 @@ def spec():
 def values(options):
     """Current value of every setting and the plain-words summary."""
     c = config(options)
-    return {'values': c, 'summary': texts.summary(c), 'mask': _state['mask'] is not None}
+    summary = texts.summary(c)
+    if _state['zone'] is not None:
+        summary.append(texts.ZONE_SUMMARY[zone_args(options)['zone_shape']])
+    return {'values': c, 'summary': summary, 'mask': _state['mask'] is not None}
 
 
 def recipe(name):
@@ -225,7 +254,7 @@ def render(options, final, show_removed=False, tiff=False):
         args['output_dpi'] = dpi
         args['choke_px'] = min(args['choke_px'], 1)
         args['min_dot_px'] = min(args['min_dot_px'], 2)
-    result = H.process_image(_state['source'], **args)
+    result = H.process_image(_state['source'], **args, **zone_args(options))
     if show_removed and not final:
         pad = contour.margin(args['contour_mm'], args['output_dpi'] / 25.4)
         inside = (result.width - 2 * pad, result.height - 2 * pad)
@@ -245,7 +274,7 @@ def render(options, final, show_removed=False, tiff=False):
 
 def check(options):
     """Problems of the art at its printed size, plus a picture with them marked."""
-    problems, marked = preflight.check(_state['source'], render_args(config(options)))
+    problems, marked = preflight.check(_state['source'], dict(render_args(config(options)), **zone_args(options)))
     return {'problems': problems, 'png': _png(marked) if problems else None}
 
 

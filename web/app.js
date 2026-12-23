@@ -321,6 +321,7 @@ function buttons() {
   $('print').disabled = $('vector').disabled = $('tiff').disabled = $('save').disabled = !art || busy > 0;
   $('edit-cut').disabled = !art || busy > 0;
   $('remove-bg').disabled = !art || busy > 0;
+  $('zone-pick').disabled = !art || busy > 0;
   $('cut-done').disabled = busy > 0;
   $('quote').disabled = $('sheets').disabled = !designs.length || busy > 0;
 }
@@ -338,6 +339,7 @@ function options() {
     wear_texture: textureName, wear_invert: $('wear-invert').checked,
     ...colorOptions(),
     contour_mm: Number($('contour_mm').value), contour_color: $('contour_color').value,
+    zone_shape: $('zone_shape').value, zone_size: $('zone_size').value,
   };
 }
 
@@ -396,6 +398,7 @@ $('art').onchange = async () => {
     leaveEditor();
     editor.unload();
     $('cut-info').textContent = '';
+    $('zone-box').hidden = true;
     cutPercent = 0;
     $('alert').hidden = true;
     art = opened;
@@ -499,6 +502,28 @@ $('remove-bg').onclick = async () => {
   });
   if (changed) { preview(); drawSamples(); drawFinishSamples(); drawWearSamples(); }
 };
+
+// A zone with its own screen: it is marked with the same tools as the cut-out.
+$('zone-pick').onclick = () => {
+  document.querySelector('button[data-tool="lasso"]').click();
+  $('edit-cut').click();
+};
+$('zone-use').onclick = async () => {
+  const zone = editor.takeMarked();
+  if (!zone) return;
+  await run('Guardando la zona…', async () => {
+    await commitCut();
+    await call('set_zone', [zone.width, zone.height], zone.mask.buffer);
+    $('zone-box').hidden = false;
+    summaries();
+  });
+  preview();
+};
+$('zone-clear').onclick = async () => {
+  await run('Quitando la zona…', async () => { await call('clear_zone'); $('zone-box').hidden = true; });
+  preview();
+};
+for (const id of ['zone_shape', 'zone_size']) $(id).onchange = () => preview();
 
 async function commitCut() {
   const cut = editor.loaded && editor.commit();

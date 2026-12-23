@@ -156,3 +156,9 @@ def summary(c):
     if c['clean_haze']:
         lines.append('Se limpia el velo blanco.')
     return lines
+
+ZONE_SUMMARY = {'solid': 'La zona marcada sale a color lleno, sin trama.',
+                'dot': 'La zona marcada lleva su propia trama de puntos.',
+                'line': 'La zona marcada lleva su propia trama de líneas.',
+                'square': 'La zona marcada lleva su propia trama de cuadros.',
+                'diamond': 'La zona marcada lleva su propia trama de rombos.'}
