@@ -336,6 +336,7 @@ function options() {
     wear_size: Number($('wear-size').value), wear_seed: wearSeed,
     wear_texture: textureName, wear_invert: $('wear-invert').checked,
     ...colorOptions(),
+    contour_mm: Number($('contour_mm').value), contour_color: $('contour_color').value,
   };
 }
 
@@ -457,8 +458,8 @@ $('load').onchange = async () => {
     if (loaded.garment_color) $('color').value = loaded.garment_color;
     finish = loaded.edge_style; $('amount').value = loaded.edge_amount;
     $('depth').value = loaded.edge_depth; $('drop').value = loaded.edge_drop; drawFinishes();
-    setWear(loaded);
-    for (const key of ['print_width_cm', 'edge_only', 'choke_px', 'print_size_enabled', 'garment_color', 'edge_style', 'edge_amount', 'edge_depth', 'edge_drop', 'wear_kind', 'wear_amount', 'wear_size', 'wear_seed', 'wear_invert', 'color_auto', ...COLORS]) delete loaded[key];
+    setWear(loaded); setColors(loaded); setContour(loaded);
+    for (const key of ['print_width_cm', 'edge_only', 'choke_px', 'print_size_enabled', 'garment_color', 'edge_style', 'edge_amount', 'edge_depth', 'edge_drop', 'wear_kind', 'wear_amount', 'wear_size', 'wear_seed', 'wear_invert', 'color_auto', 'contour_mm', 'contour_color', ...COLORS]) delete loaded[key];
     advanced = loaded;
   });
   preview();
@@ -722,6 +723,7 @@ function snapshot() {
     wear_size: Number($('wear-size').value), wear_seed: wearSeed,
     wear_texture: textureName, wear_invert: $('wear-invert').checked,
     ...colorOptions(),
+    contour_mm: Number($('contour_mm').value), contour_color: $('contour_color').value,
     advanced: { ...advanced },
   };
 }
@@ -743,6 +745,20 @@ for (const key of COLORS) { $(key).oninput = showColors; $(key).onchange = () =>
 $('color_auto').onchange = () => preview();
 $('color-reset').onclick = () => { setColors({}); preview(); };
 
+const showContour = () => {
+  const mm = Number($('contour_mm').value);
+  $('contour-value').textContent = mm ? mm + ' mm' : 'Sin contorno';
+};
+// A preset without an outline means no outline.
+function setContour(set) {
+  $('contour_mm').value = set.contour_mm ?? 0;
+  $('contour_color').value = set.contour_color ?? '#ffffff';
+  showContour();
+}
+$('contour_mm').oninput = showContour;
+$('contour_mm').onchange = () => preview();
+$('contour_color').onchange = () => preview();
+
 function setControls(set) {
   if (set.fabric) $('fabric').value = set.fabric;
   if (set.color) $('color').value = set.color;
@@ -754,7 +770,7 @@ function setControls(set) {
   // Presets saved before these controls existed mean the normal size.
   if (set.edge_style) { $('depth').value = set.edge_depth ?? 100; $('drop').value = set.edge_drop ?? 100; }
   // A preset without wear means no wear.
-  if (set.edge_style) { setWear(set); setColors(set); }
+  if (set.edge_style) { setWear(set); setColors(set); setContour(set); }
   if (set.advanced) advanced = { ...set.advanced };
   drawStyles(samples);
   drawFinishes();

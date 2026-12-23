@@ -145,6 +145,10 @@ def summary(c):
         lines.append(f"Borde: {dict((k, n) for k, n, _ in FINISHES)[c['edge_style']].lower()}.")
     if c.get('wear_kind', 'none') != 'none':
         lines.append(f"Desgaste: {dict((k, n) for k, n, _ in WEARS)[c['wear_kind']].lower()}.")
+    if c.get('color_auto') or any(c.get(k) for k in ('color_brightness', 'color_contrast', 'color_saturation')):
+        lines.append('Se ajusta el color de la tinta.')
+    if c.get('contour_mm'):
+        lines.append(f"Contorno de {c['contour_mm']} mm alrededor, incluido en el ancho.")
     if c['choke_px']:
         lines.append(f"Se recorta {c['choke_px']} px de la orilla.")
     if c['min_dot_px'] > 1:

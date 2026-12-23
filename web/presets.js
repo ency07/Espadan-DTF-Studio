@@ -16,6 +16,8 @@ const RULES = {
   wear_kind: v => ['none', 'dust', 'ink', 'cracks', 'scratches', 'weave', 'own'].includes(v),
   wear_texture: v => typeof v === 'string' && v.length <= 80,
   wear_invert: v => typeof v === 'boolean',
+  contour_mm: v => Number.isInteger(v) && v >= 0 && v <= 8,
+  contour_color: v => /^#[0-9a-fA-F]{6}$/.test(v),
   color_auto: v => typeof v === 'boolean',
   color_brightness: v => Number.isInteger(v) && Math.abs(v) <= 50,
   color_contrast: v => Number.isInteger(v) && Math.abs(v) <= 50,

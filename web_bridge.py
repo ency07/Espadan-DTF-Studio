@@ -1,4 +1,5 @@
 """Entry points for the browser version. Same engine as the desktop app, no Qt."""
+import contour
 import io
 import json
 import os
@@ -76,7 +77,9 @@ def config(options):
                   color_brightness=int(options.get('color_brightness', 0)),
                   color_contrast=int(options.get('color_contrast', 0)),
                   color_saturation=int(options.get('color_saturation', 0)),
-                  color_auto=bool(options.get('color_auto', False)))
+                  color_auto=bool(options.get('color_auto', False)),
+                  contour_mm=int(options.get('contour_mm', 0)),
+                  contour_color=str(options.get('contour_color', '#ffffff')))
     # The width on screen always wins: a saved preset must not change it unseen.
     values.update({key: value for key, value in (options.get('advanced') or {}).items()
                    if key not in ('print_width_cm', 'print_size_enabled')})
@@ -196,7 +199,8 @@ def render_args(c):
               'edge_style', 'edge_amount', 'edge_depth', 'edge_drop',
               'wear_kind', 'wear_amount', 'wear_size', 'wear_seed',
               'wear_texture_path', 'wear_invert',
-              'color_brightness', 'color_contrast', 'color_saturation', 'color_auto')
+              'color_brightness', 'color_contrast', 'color_saturation', 'color_auto',
+              'contour_mm', 'contour_color')
     args = {key: c[key] for key in direct}
     args['detail_radius'] = max(1, min(15, round(c['detail_width_mm'] / 25.4 * c['output_dpi'] / 2)))
     args['tone_reduction'] = ((c['shadow_reduction'], c['midtone_reduction'], c['light_reduction'])
@@ -223,7 +227,11 @@ def render(options, final, show_removed=False, tiff=False):
         args['min_dot_px'] = min(args['min_dot_px'], 2)
     result = H.process_image(_state['source'], **args)
     if show_removed and not final:
-        before = np.asarray(_state['original'].resize(result.size, Image.Resampling.LANCZOS))[:, :, 3]
+        pad = contour.margin(args['contour_mm'], args['output_dpi'] / 25.4)
+        inside = (result.width - 2 * pad, result.height - 2 * pad)
+        before = Image.new('L', result.size)
+        before.paste(_state['original'].getchannel('A').resize(inside, Image.Resampling.LANCZOS), (pad, pad))
+        before = np.asarray(before)
         pixels = np.asarray(result).copy()
         removed = (before > 0) & (pixels[:, :, 3].astype(np.int16) + 10 < before)
         pixels[removed] = (255, 60, 60, 255)

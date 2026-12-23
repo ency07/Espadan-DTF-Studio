@@ -443,6 +443,7 @@ class HalftoneApp:
                     wear_texture_path=config.get('wear_texture_path'), wear_invert=config.get('wear_invert', False),
                     color_brightness=config.get('color_brightness', 0), color_contrast=config.get('color_contrast', 0),
                     color_saturation=config.get('color_saturation', 0), color_auto=config.get('color_auto', False),
+                    contour_mm=config.get('contour_mm', 0), contour_color=config.get('contour_color', '#ffffff'),
                     tone_floor=config['tone_floor'], tone_invert=config['tone_invert'],
                     antialias=self.ui.chk_antialias.isChecked(),
                     min_dot_px=config['min_dot_px'],

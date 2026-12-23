@@ -6,6 +6,7 @@ blended edge pixels to place outlines, and lets you pick the palette there.
 import numpy as np
 from PIL import Image
 import color_adjust
+import contour
 import edges
 import wear
 from halftone_core import HalftoneProcessor as H
@@ -44,19 +45,25 @@ def clean(image, settings):
             match = match * H.connected_to_border((distance < limit) | (source[:, :, 3] == 0))
         source[:, :, 3] = np.rint(source[:, :, 3] * (1 - match)).astype(np.uint8)
     H._remove_small_components(source[:, :, 3], 9)
-    return color_adjust.apply(Image.fromarray(source), settings.get('color_brightness', 0), settings.get('color_contrast', 0),
+    result = color_adjust.apply(Image.fromarray(source), settings.get('color_brightness', 0), settings.get('color_contrast', 0),
                        settings.get('color_saturation', 0), settings.get('color_auto', False), art)
+    return contour.apply(result, settings.get('contour_mm', 0), settings.get('contour_color', '#ffffff'),
+                         result.width / width_mm)
 
 
 def thick(image, settings, shape='line', cells_across=110, angle=45):
     """Coarse dots or lines, sized relative to the artwork so they trace well."""
     if shape not in THICK_SHAPES:
         raise ValueError('Unknown thick pattern.')
-    base = clean(image, settings)
+    base = clean(image, dict(settings, contour_mm=0))
     cell = max(8.0, base.width / cells_across)
-    return H.process_image(base, shape_name=shape, pattern_size=cell, angle=angle,
+    screened = H.process_image(base, shape_name=shape, pattern_size=cell, angle=angle,
                            halftone_entire=True, tone_floor=35, antialias=True,
                            tone_invert=bool(settings.get('knockout_white')), min_dot_px=3)
+    width_mm = (settings['print_width_cm'] * 10 if settings.get('print_size_enabled')
+                else base.width / settings.get('output_dpi', 300) * 25.4)
+    return contour.apply(screened, settings.get('contour_mm', 0), settings.get('contour_color', '#ffffff'),
+                         base.width / width_mm, cell)
 
 
 def palette(image, count=6):

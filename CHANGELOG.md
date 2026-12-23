@@ -1,5 +1,10 @@
 # Changelog — Espadan DTF Studio Pro Edition
 
+## Contorno
+
+- Paso 5: borde de color alrededor del diseño, de 1 a 8 mm, con esquinas redondas. Va incluido en el ancho.
+- Corregido: "Cargar configuración" no traía el color y contraste guardado.
+
 ## Color y contraste
 
 - Paso 4: brillo, contraste, intensidad del color y "Mejorar solo" para artes apagados.

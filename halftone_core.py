@@ -2,6 +2,7 @@ import io
 
 import numpy as np
 import color_adjust
+import contour
 import edges
 import wear
 from PIL import Image, ImageOps, ImageFilter
@@ -195,7 +196,8 @@ class HalftoneProcessor:
                       edge_style='none', edge_amount=2, edge_depth=100, edge_drop=100,
                       wear_kind='none', wear_amount=2, wear_size=100, wear_seed=1,
                       wear_texture_path=None, wear_invert=False,
-                      color_brightness=0, color_contrast=0, color_saturation=0, color_auto=False):
+                      color_brightness=0, color_contrast=0, color_saturation=0, color_auto=False,
+                      contour_mm=0, contour_color='#ffffff'):
         """Create transparent print gaps; pattern size is in source pixels.
 
         Knockout fades colors near the garment color. Reduction lowers alpha
@@ -248,6 +250,8 @@ class HalftoneProcessor:
             if output_dpi is None or not np.isfinite(print_width_cm) or print_width_cm <= 0:
                 raise ValueError('Set a positive print width and output DPI.')
             width = max(1, round(print_width_cm / 2.54 * output_dpi))
+            # The outline takes its room from the chosen width, not on top of it.
+            width = max(1, width - 2 * contour.margin(contour_mm, output_dpi / 25.4))
             height = max(1, round(image.height * width / image.width))
             if width * height > 60_000_000:
                 raise ValueError('Output exceeds 60 million pixels. Reduce print size or DPI.')
@@ -437,6 +441,7 @@ class HalftoneProcessor:
             result.putalpha(Image.fromarray(alpha_arr.astype(np.uint8), mode='L'))
         # Colors change last: what prints and what is left out stays the same.
         result = color_adjust.apply(result, color_brightness, color_contrast, color_saturation, color_auto, art)
+        result = contour.apply(result, contour_mm, contour_color, dpi / 25.4, cell_size)
         for key in ('dpi', 'icc_profile'):
             if key in info:
                 result.info[key] = info[key]

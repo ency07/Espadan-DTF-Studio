@@ -157,4 +157,4 @@ label input[type=text] { display:block; width:100%; margin-top:4px; min-height:4
 #problems { margin:0 0 8px; padding-left:18px; font-size:13px; }
 
 #restore-all, #strip { width:100%; margin-top:8px; }
-#fine input[type=range], #wear-fine input[type=range], #color-box input[type=range] { display:block; width:100%; }
+#fine input[type=range], #wear-fine input[type=range], #color-box input[type=range], #contour-box input[type=range] { display:block; width:100%; }
