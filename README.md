@@ -19,6 +19,12 @@ See [CHANGELOG.md](CHANGELOG.md) for the complete changes **from 0.001 to 0.005*
 
 ---
 
+## Instalar en un PC nuevo (Windows 10 u 11)
+
+1. En GitHub: botón **Code** → **Download ZIP**, y descomprímelo.
+2. Doble clic en **Instalar Espadan.bat** (necesita internet).
+3. Abre **Espadan DTF Studio** desde el escritorio.
+
 ## ✨ Key Features
 
 * **👻 Alpha Channel Halftoning:** Intelligently halftones only the semi-transparent areas (drop shadows, glows, smoke) while preserving solid colors. Prevents harsh edges and white ink borders in DTF printing.

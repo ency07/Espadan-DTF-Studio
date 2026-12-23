@@ -1,0 +1,15 @@
+name: Instalador en Windows
+on:
+  push:
+    paths: ['instalar.ps1', 'Instalar Espadan.bat', 'requirements.txt', 'desktop_web.py', '.github/workflows/instalador.yml']
+jobs:
+  instalar:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar como en un PC nuevo
+        shell: cmd
+        run: call "Instalar Espadan.bat"
+      - name: Probar la ventana local
+        shell: cmd
+        run: dtf_env\Scripts\python.exe -m unittest tests.test_ventana -v

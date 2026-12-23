@@ -3,7 +3,8 @@
 ## Prueba: ventana de PC con la pantalla de la web
 
 - "Poner Espadan en el escritorio.bat" crea un icono que abre la ventana sin consola; si falla, muestra un aviso.
-- "Probar ventana nueva.bat" abre la pantalla de la web en una ventana, usando el motor instalado en el equipo. El programa de siempre no cambia.
+- En un PC nuevo: descargar el proyecto y abrir "Instalar Espadan.bat". Pone Python si falta, los componentes y el icono del escritorio.
+- El icono abre la ventana sin consola; si algo falla, muestra un aviso.
 
 ## 0.012 (fase 1: que nada se arruine al imprimir)
 - El recorte de orilla deja enteras las letras y rayas de menos de 1 mm (PC y web).

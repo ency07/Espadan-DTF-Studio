@@ -108,8 +108,9 @@ class SinVentanaNegra(unittest.TestCase):
         self.assertEqual(len(shown), 1)
         self.assertIn('no abre', shown[0])
 
-    def test_shortcut_points_to_existing_files(self):
-        script = (desktop_web.ROOT / 'acceso_directo.ps1').read_text(encoding='ascii')
-        for name in ('desktop_web.py', 'espadan.ico', 'pythonw.exe'):
+    def test_installer_covers_a_new_computer(self):
+        script = (desktop_web.ROOT / 'instalar.ps1').read_text(encoding='ascii')
+        for name in ('desktop_web.py', 'espadan.ico', 'pythonw.exe', 'requirements.txt', 'Python.Python.3.12'):
             self.assertIn(name, script)
         self.assertEqual(Image.open(desktop_web.ROOT / 'espadan.ico').format, 'ICO')
+        self.assertIn('pywebview', (desktop_web.ROOT / 'requirements.txt').read_text())
