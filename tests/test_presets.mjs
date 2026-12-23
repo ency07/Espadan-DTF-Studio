@@ -19,3 +19,7 @@ test('a foreign file is rejected with a plain message', () => {
   assert.throws(() => fromFile('{"a":1}'), /no trae preajustes/);
   assert.throws(() => fromFile('no es json'), /no trae preajustes/);
 });
+test('a preset with a JavaScript reserved key does not break the list', () => {
+  const list = clean(JSON.parse('[{"name":"x","set":{"__proto__":1,"toString":2,"edge_only":true}}]'));
+  assert.deepEqual(list, [{ name: 'x', set: { edge_only: true } }]);
+});

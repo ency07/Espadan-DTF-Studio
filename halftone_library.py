@@ -19,7 +19,7 @@ class PatternLibrary:
     @staticmethod
     def square(x, y):
         
-        return np.sin(x) * np.cos(y)
+        return np.sin(x / np.sqrt(2)) * np.cos(y / np.sqrt(2))
 
     @staticmethod
     def cross(x, y):
@@ -29,14 +29,14 @@ class PatternLibrary:
     @staticmethod
     def diamond(x, y):
         
-        return np.abs(np.sin(x)) + np.abs(np.cos(y)) - 1.0
+        return np.abs(np.sin(x / 2)) + np.abs(np.cos(y / 2)) - 1.0
 
     @staticmethod
     def euclidean(x, y):
         
-        return np.sqrt(np.sin(x) ** 2 + np.cos(y) ** 2) * np.sqrt(2) - 1
+        return np.sqrt(np.sin(x / 2) ** 2 + np.cos(y / 2) ** 2) * np.sqrt(2) - 1
 
     @staticmethod
     def ellipse(x, y):
         
-        return np.sqrt(np.sin(x) ** 2 + (np.cos(y) * 0.5) ** 2) * 2 / np.sqrt(1.25) - 1
+        return np.sqrt(np.sin(x / 2) ** 2 + (np.cos(y / 2) * 0.5) ** 2) * 2 / np.sqrt(1.25) - 1

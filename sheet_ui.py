@@ -66,7 +66,9 @@ class SheetDialog(QDialog):
         for path in paths:
             self.add_path(path)
 
-    def add_path(self, path, width_cm=28.0, copies=1):
+    def add_path(self, path, width_cm=None, copies=1):
+        with Image.open(path) as source:
+            natural = sheet.natural_width_cm(source, sheet.trim(source))
         row = self.table.rowCount()
         self.table.insertRow(row)
         item = QTableWidgetItem(Path(path).name)
@@ -74,12 +76,19 @@ class SheetDialog(QDialog):
         self.table.setItem(row, 0, item)
         width = QDoubleSpinBox()
         width.setRange(1, 200)
-        width.setValue(width_cm)
+        width.setValue(width_cm or natural)
+        width.valueChanged.connect(lambda value: self.warn_width(width, natural, value))
         self.table.setCellWidget(row, 1, width)
         count = QSpinBox()
         count.setRange(1, 500)
         count.setValue(copies)
         self.table.setCellWidget(row, 2, count)
+
+    def warn_width(self, widget, natural, value):
+        changed = abs(value / natural - 1) > .01
+        widget.setStyleSheet('background:#9A3412; color:white;' if changed else '')
+        self.summary.setText(f'Ese archivo está hecho para {natural:.2f} cm. A otro ancho se deforma la trama; '
+                             'mejor prepáralo de nuevo en el ancho que necesitas.' if changed else '')
 
     def remove(self):
         if self.table.currentRow() >= 0:

@@ -1,6 +1,7 @@
 """Portable, validated settings; presets never contain the source design."""
 import json
 import math
+import re
 from pathlib import Path
 
 DEFAULTS = dict(ink_reduction=0, reduction_target='all', knockout_black=False,
@@ -74,7 +75,7 @@ def validate(config):
                 raise ValueError(f'{key} must be true or false.')
         elif key == 'custom_mask_path' and value is not None and not isinstance(value, str):
             raise ValueError('Invalid custom mask path.')
-        elif key == 'garment_color' and value is not None and not isinstance(value, str):
+        elif key == 'garment_color' and value is not None and not (isinstance(value, str) and re.fullmatch('#[0-9a-fA-F]{6}', value)):
             raise ValueError('Invalid garment color.')
     return result
 

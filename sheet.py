@@ -13,6 +13,12 @@ def trim(image):
     return image.crop(box)
 
 
+def natural_width_cm(source, art):
+    """Width the file was prepared for: its pixels at its DPI (300 if missing or web-like)."""
+    dpi = source.info.get('dpi', (0, 0))[0]
+    return round(art.width / (dpi if dpi >= 150 else DPI) * 2.54, 2)
+
+
 def pack(sizes, sheet_width_mm, gap_mm=5, max_length_mm=1000):
     """Shelf packing with 90° rotation. sizes is [(width_mm, height_mm), ...].
 

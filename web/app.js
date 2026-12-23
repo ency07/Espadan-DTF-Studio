@@ -67,13 +67,15 @@ async function start() {
   drawControls();
   showTab('basic');
   initial = snapshot();
-  const first = findPreset(read('predeterminado'));
+  let first = findPreset(read('predeterminado')), broken = '';
+  if (first && !(await usable([first]))[0]) { broken = first.name; first = null; }
   if (first) apply(first.id, first.set);
   drawPresets();
   await sync();
   $('art').disabled = $('designs').disabled = $('load').disabled = $('mask').disabled = false;
   summaries();
-  status('Listo. Abre un arte para empezar.');
+  status(broken ? `El preajuste "${broken}" está dañado y no se cargó. Bórralo en "Mis preajustes".`
+    : 'Listo. Abre un arte para empezar.', broken ? 'error' : '');
 }
 
 function drawStyles(images = {}) {
@@ -229,12 +231,12 @@ function drawScreen() {
   $('screen-note').hidden = effective.halftone_entire;
   $('angle').value = angle; $('angle-value').textContent = angle + '°';
   $('lpi').value = lpi; $('lpi-value').textContent = `${Math.round(lpi)} líneas por pulgada`;
-  if (!$('shape').options.length) {
+  if (!$('shape-more').options.length) {
     const all = spec.controls.find(control => control.key === 'shape_name').options;
-    $('shape').add(new Option('Elegir…', ''));
-    for (const [value, label] of all) if (![...QUICK_SHAPES, 'custom'].includes(value)) $('shape').add(new Option(label, value));
+    $('shape-more').add(new Option('Elegir…', ''));
+    for (const [value, label] of all) if (![...QUICK_SHAPES, 'custom'].includes(value)) $('shape-more').add(new Option(label, value));
   }
-  $('shape').value = QUICK_SHAPES.includes(shape) || shape === 'custom' ? '' : shape;
+  $('shape-more').value = QUICK_SHAPES.includes(shape) || shape === 'custom' ? '' : shape;
   for (const row of document.querySelectorAll('#screen .quick')) for (const button of row.children) {
     button.setAttribute('aria-pressed', String(String(effective[row.dataset.key]) === button.dataset.value));
   }
@@ -255,7 +257,7 @@ $('angle').oninput = () => $('angle-value').textContent = $('angle').value + '°
 $('lpi').oninput = () => $('lpi-value').textContent = `${$('lpi').value} líneas por pulgada`;
 $('angle').onchange = () => setScreen('angle', $('angle').value);
 $('lpi').onchange = () => setScreen('lpi', $('lpi').value);
-$('shape').onchange = () => setScreen('shape_name', $('shape').value);
+$('shape-more').onchange = () => setScreen('shape_name', $('shape-more').value);
 $('screen-reset').onclick = () => {
   for (const key of ['angle', 'lpi', 'lpi_enabled', 'shape_name']) delete advanced[key];
   preview();
@@ -491,13 +493,21 @@ function drawList() {
     row.append(Object.assign(document.createElement('span'), { textContent: design.name }));
     for (const [key, text] of [['width_cm', 'Ancho (cm)'], ['copies', 'Copias']]) {
       const label = document.createElement('label');
-      const input = Object.assign(document.createElement('input'), { type: 'number', min: 1, value: design[key] });
-      input.onchange = () => { design[key] = Math.max(1, Number(input.value) || 1); input.value = design[key]; };
+      const input = Object.assign(document.createElement('input'),
+        { type: 'number', min: 1, step: key === 'copies' ? 1 : 'any', value: design[key] });
+      input.onchange = () => { design[key] = Math.max(1, Number(input.value) || 1); input.value = design[key]; warn(); };
       label.append(text, input); row.append(label);
     }
     const remove = Object.assign(document.createElement('button'), { textContent: 'Quitar', type: 'button' });
     remove.onclick = () => { designs.splice(index, 1); drawList(); buttons(); };
-    row.append(remove);
+    const note = Object.assign(document.createElement('p'), { className: 'warn' });
+    const warn = () => {
+      note.hidden = Math.abs(design.width_cm / design.natural - 1) <= .01;
+      note.textContent = `Este archivo está hecho para ${design.natural} cm. A otro ancho se deforma la trama; `
+        + 'mejor prepáralo de nuevo en el ancho que necesitas.';
+    };
+    warn();
+    row.append(remove, note);
     return row;
   }));
 }
@@ -508,8 +518,8 @@ $('designs').onchange = async () => {
   await run('Agregando diseños…', async () => {
     for (const file of files) {
       const key = 'd' + (++nextId);
-      await call('add_design', [key], await file.arrayBuffer());
-      designs.push({ key, name: file.name, width_cm: 28, copies: 1 });
+      const { width_cm } = await call('add_design', [key], await file.arrayBuffer());
+      designs.push({ key, name: file.name, width_cm, natural: width_cm, copies: 1 });
     }
   });
   drawList(); buttons();
@@ -631,6 +641,8 @@ function findPreset(id) {
   return found ? { id, name: found.name, set: found.set } : null;
 }
 
+const usable = list => call('usable', [list.map(preset => preset.set.advanced ?? null)]);
+
 function apply(id, set) {
   setControls(set);
   active = { id, snapshot: JSON.stringify(snapshot()) };
@@ -731,16 +743,21 @@ $('preset-import').onchange = async () => {
   $('preset-import').value = '';
   if (!file || !spec) return;
   try {
-    const list = fromFile(await file.text());
-    saveMine([...mine, ...list], `Se importaron ${list.length} preajuste(s).`);
+    const all = fromFile(await file.text());
+    const ok = await usable(all);
+    const list = all.filter((_, i) => ok[i]), bad = all.filter((_, i) => !ok[i]).map(p => `"${p.name}"`);
+    if (!list.length) throw new Error('Los preajustes de ese archivo están dañados. No se importó ninguno.');
+    saveMine([...mine, ...list], `Se importaron ${list.length} preajuste(s).`
+      + (bad.length ? ` No se importó ${bad.join(', ')}: está dañado.` : ''));
     drawPresets();
   } catch (error) { status(error.message, 'error'); }
 };
 
 // --- Start over ---
-$('restore-all').onclick = () => {
+$('restore-all').onclick = async () => {
   if (!spec) return;
-  const first = findPreset(read('predeterminado'));
+  let first = findPreset(read('predeterminado'));
+  if (first && !(await usable([first]))[0]) first = null;
   advanced = {};
   setControls(initial);
   if (first) apply(first.id, first.set); else active = null;

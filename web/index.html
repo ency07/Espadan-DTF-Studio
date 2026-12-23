@@ -42,7 +42,6 @@
       <h2>1. Tu arte</h2>
       <label class="file">Abrir arte<input id="art" type="file" accept="image/png,image/jpeg,image/webp,image/tiff" disabled></label>
       <p id="file-info" class="hint">PNG o JPG. La imagen no sale de tu equipo.</p>
-      <p id="quality"></p>
       <button type="button" id="remove-art" hidden>Quitar arte</button>
     </article>
     <article class="card step" data-step="p">
@@ -90,7 +89,7 @@
         <input id="lpi" type="range" min="10" max="60" step="1" aria-label="Tamaño de la trama en líneas por pulgada">
         <label>Forma</label>
         <div class="row quick" data-key="shape_name"><button type="button" data-value="dot">Puntos</button><button type="button" data-value="ellipse">Elipse</button><button type="button" data-value="line">Líneas</button></div>
-        <label>Otra forma<select id="shape"></select></label>
+        <label>Otra forma<select id="shape-more"></select></label>
         <button type="button" id="screen-reset">Volver a lo del estilo</button>
       </div>
     </article>
@@ -119,6 +118,7 @@
 
   <section class="view card" aria-label="Vista previa">
     <div class="view-head"><span id="head-info">Sin arte</span><span class="mono">Sale a 300 DPI</span></div>
+    <p id="quality"></p>
     <div id="stage"><p class="hint">Abre un arte para verlo aquí.</p><img id="preview" alt="Vista previa del estampado" hidden><canvas id="editor" hidden aria-label="Editor de recorte"></canvas></div>
 
     <div id="cut-bar" hidden>

@@ -23,7 +23,7 @@ export function clean(list) {
   for (const item of list) {
     const name = typeof item?.name === 'string' ? item.name.trim().slice(0, 40) : '';
     if (!name || !item.set || typeof item.set !== 'object') continue;
-    const set = Object.fromEntries(Object.entries(item.set).filter(([key, value]) => RULES[key]?.(value)));
+    const set = Object.fromEntries(Object.entries(item.set).filter(([key, value]) => Object.hasOwn(RULES, key) && RULES[key](value)));
     if (Object.keys(set).length) byName.set(name, { name, set });
   }
   return [...byName.values()].slice(0, 100);

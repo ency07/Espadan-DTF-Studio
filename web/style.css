@@ -88,6 +88,7 @@ body[data-tool=vector] #panel-hoja, body[data-tool=hoja] #panel-vector { display
 .grid { display:grid; gap:0 12px; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); }
 #list { list-style:none; padding:0; } #list li { display:flex; flex-wrap:wrap; gap:8px; align-items:end; border-bottom:1px solid var(--line); padding:8px 0; }
 #list li span { flex:1 1 160px; overflow-wrap:anywhere; } #list li label { width:100px; margin:0; }
+#list .warn { flex:1 0 100%; margin:0; padding:6px 10px; border-radius:8px; font-size:12px; color:var(--warn); background:var(--warn-bg); }
 .swatch { display:inline-flex; align-items:center; gap:6px; margin:8px 14px 0 0; font-size:13px; }
 .swatch i { width:22px; height:22px; border-radius:5px; border:1px solid var(--line); }
 .single > button, .single .row button { margin-top:10px; }

@@ -1,5 +1,12 @@
 # Changelog — Espadan DTF Studio Pro Edition
 
+## 0.011 (correcciones de la auditoría)
+- Hoja de film (PC y web): cada diseño entra con el ancho real de su archivo, no con 28 cm, y avisa si lo cambias.
+- Tramas Cuadrado, Diamante, Euclidiana y Elipse (PC y web): ahora respetan el tamaño pedido; antes salían más finas.
+- Web: un preajuste dañado ya no impide abrir la app; al importar se descarta y se avisa.
+- Web: "Para Vector Magic" vuelve a usar la forma que eliges.
+- Web: el aviso de calidad del arte se ve junto a la vista previa.
+
 ## 0.010 (web)
 - En Modo Fácil, controles de la trama en el paso 4: inclinación, tamaño y forma, con botones de uso común o a gusto.
 - Borde con control fino: cuánto se mete la rotura y tamaño de las gotas (salpicado).

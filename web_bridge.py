@@ -101,6 +101,18 @@ def set_mask(data):
     return True
 
 
+def usable(sets):
+    """For each preset's advanced settings, whether the engine accepts them."""
+    result = []
+    for advanced in sets:
+        try:
+            presets.validate(advanced or {})
+            result.append(True)
+        except (ValueError, TypeError):
+            result.append(False)
+    return result
+
+
 def save_preset(options):
     """Same file format as the desktop program."""
     c = config(options)
@@ -201,9 +213,10 @@ def vector(options, shape):
 
 
 def add_design(key, data):
-    art = sheet.trim(_load(data))
+    source = _load(data)
+    art = sheet.trim(source)
     _state['designs'][key] = art
-    return {'width': art.width, 'height': art.height}
+    return {'width': art.width, 'height': art.height, 'width_cm': sheet.natural_width_cm(source, art)}
 
 
 def _plan(items, film_cm, length_cm, gap_mm):
