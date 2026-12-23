@@ -24,7 +24,8 @@ WEARS = [('none', 'Sin desgaste', 'El arte completo, como está.'),
          ('ink', 'Tinta gastada', 'Manchas grandes donde la tinta quedó débil.'),
          ('cracks', 'Grietas', 'Cuarteado, como un estampado viejo que se abrió.'),
          ('scratches', 'Rayones', 'Líneas finas cruzando el arte.'),
-         ('weave', 'Tela asomada', 'Se alcanza a ver el tejido por zonas.')]
+         ('weave', 'Tela asomada', 'Se alcanza a ver el tejido por zonas.'),
+         ('own', 'Mi textura', 'Tu propia foto o escaneo: sus manchas se comen la tinta.')]
 FINISH_HELP = 'Para que no se vea como un parche cuadrado.'
 
 SHAPES = [('dot', 'Puntos'), ('line', 'Líneas rectas'), ('wave', 'Líneas onduladas'), ('diamond', 'Diamantes'),

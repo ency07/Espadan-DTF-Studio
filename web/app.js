@@ -1,4 +1,5 @@
 import { createEditor } from './editor.js';
+import * as textures from './textures.js';
 import { FABRIC_KEYS, clean, toFile, fromFile } from './presets.js';
 
 const $ = id => document.getElementById(id);
@@ -8,6 +9,7 @@ let nextId = 0, ready = false, art = null, busy = 0, version = 0, timer = 0, pre
 const designs = [];
 let finish = 'none', finishImages = {};
 let wearKind = 'none', wearSeed = 1, wearImages = {};
+let textureName = '', textureNames = [];
 let spec = null, style = 'Sólido limpio', advanced = {}, effective = {}, originalUrl = null, thumbTimer = 0;
 const inputs = new Map();
 const editor = createEditor();
@@ -69,7 +71,7 @@ async function start() {
   drawStyles();
   for (const [value, text] of spec.amounts) $('amount').add(new Option(text, value));
   $('amount').value = 2;
-  drawFinishes(); drawWears();
+  drawFinishes(); drawWears(); loadTextureList();
   drawControls();
   showTab('basic');
   initial = snapshot();
@@ -144,11 +146,18 @@ function drawWears() {
       : Object.assign(document.createElement('span'), { className: 'blank' });
     picture.style.background = garment();
     button.append(picture, label);
-    button.onclick = () => { wearKind = key; drawWears(); preview(); };
+    button.onclick = () => {
+      wearKind = key;
+      drawWears();
+      // Nothing to show yet: go straight to choosing a picture.
+      if (key === 'own' && !textureName) return textureNames.length ? useTexture(textureNames[0]) : $('texture').click();
+      preview();
+    };
     return button;
   }));
   $('wear-help').textContent = spec.wears.find(entry => entry[0] === wearKind)[2];
   $('wear-fine').hidden = wearKind === 'none';
+  $('own-box').hidden = wearKind !== 'own';
   $('wear-size-value').textContent = $('wear-size').value + '%';
 }
 
@@ -325,6 +334,7 @@ function options() {
     edge_depth: Number($('depth').value), edge_drop: Number($('drop').value),
     wear_kind: wearKind, wear_amount: Number($('wear-amount').value),
     wear_size: Number($('wear-size').value), wear_seed: wearSeed,
+    wear_texture: textureName, wear_invert: $('wear-invert').checked,
   };
 }
 
@@ -447,7 +457,7 @@ $('load').onchange = async () => {
     finish = loaded.edge_style; $('amount').value = loaded.edge_amount;
     $('depth').value = loaded.edge_depth; $('drop').value = loaded.edge_drop; drawFinishes();
     setWear(loaded);
-    for (const key of ['print_width_cm', 'edge_only', 'choke_px', 'print_size_enabled', 'garment_color', 'edge_style', 'edge_amount', 'edge_depth', 'edge_drop', 'wear_kind', 'wear_amount', 'wear_size', 'wear_seed']) delete loaded[key];
+    for (const key of ['print_width_cm', 'edge_only', 'choke_px', 'print_size_enabled', 'garment_color', 'edge_style', 'edge_amount', 'edge_depth', 'edge_drop', 'wear_kind', 'wear_amount', 'wear_size', 'wear_seed', 'wear_invert']) delete loaded[key];
     advanced = loaded;
   });
   preview();
@@ -709,6 +719,7 @@ function snapshot() {
     edge_depth: Number($('depth').value), edge_drop: Number($('drop').value),
     wear_kind: wearKind, wear_amount: Number($('wear-amount').value),
     wear_size: Number($('wear-size').value), wear_seed: wearSeed,
+    wear_texture: textureName, wear_invert: $('wear-invert').checked,
     advanced: { ...advanced },
   };
 }
@@ -730,8 +741,75 @@ function setControls(set) {
   drawFinishes();
 }
 
+function drawTextures() {
+  const list = $('texture-list');
+  list.replaceChildren(...textureNames.map(name => new Option(name, name)));
+  if (!textureNames.length) list.append(new Option('Aún no hay ninguna', ''));
+  list.value = textureName;
+  $('texture-save').disabled = $('texture-remove').disabled = !textureName;
+}
+
+// Hands a saved picture to the engine.
+async function useTexture(name) {
+  const found = name && await textures.get(name);
+  await run('Cargando tu textura…', async () => {
+    if (found) await call('set_texture', [], await found.blob.arrayBuffer());
+    else await call('clear_texture');
+    textureName = found ? name : '';
+  });
+  drawTextures();
+  $('texture-warn').hidden = !name || !!found;
+  $('texture-warn').textContent = `Este preajuste usa la textura "${name}", que no está en este equipo. Súbela para verlo.`;
+  preview();
+  drawWearSamples();
+}
+
+async function loadTextureList() {
+  textureNames = await textures.names().catch(() => []);
+  drawTextures();
+}
+
+$('texture').onchange = async () => {
+  const file = $('texture').files[0];
+  $('texture').value = '';
+  if (!file) return;
+  const name = file.name.slice(0, 80);
+  // Check the engine can read it before keeping it.
+  let readable = false;
+  await run('Abriendo tu textura…', async () => {
+    await call('set_texture', [], await file.arrayBuffer());
+    readable = true;
+  });
+  if (!readable) return;
+  try {
+    await textures.save(name, file);
+    await loadTextureList();
+  } catch {
+    status('La textura se usa ahora, pero este navegador no dejó guardarla.', true);
+    if (!textureNames.includes(name)) textureNames.push(name);
+  }
+  textureName = name;
+  wearKind = 'own';
+  $('texture-warn').hidden = true;
+  drawTextures(); drawWears(); preview(); drawWearSamples();
+};
+$('texture-list').onchange = () => useTexture($('texture-list').value);
+$('wear-invert').onchange = preview;
+$('texture-save').onclick = async () => {
+  const found = await textures.get(textureName);
+  if (found) download(await found.blob.arrayBuffer(), textureName, found.blob.type || 'image/png');
+};
+$('texture-remove').onclick = async () => {
+  if (!confirm(`¿Borrar la textura "${textureName}" de este equipo?`)) return;
+  await textures.remove(textureName);
+  await loadTextureList();
+  await useTexture(textureNames[0] || '');
+};
+
 function setWear(set) {
   wearKind = set.wear_kind ?? 'none';
+  $('wear-invert').checked = !!set.wear_invert;
+  if (set.wear_texture && set.wear_texture !== textureName) useTexture(set.wear_texture);
   $('wear-amount').value = set.wear_amount ?? 2;
   $('wear-size').value = set.wear_size ?? 100;
   wearSeed = set.wear_seed ?? 1;

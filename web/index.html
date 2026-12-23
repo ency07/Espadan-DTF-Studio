@@ -115,6 +115,15 @@
         <label>Tamaño de las marcas: <b id="wear-size-value">100%</b><input id="wear-size" type="range" min="50" max="300" step="10" value="100"></label>
         <button type="button" id="wear-next">Otra variación</button>
       </div>
+      <div id="own-box" hidden>
+        <p id="texture-warn" class="hint" role="alert" hidden></p>
+        <label>Mis texturas<select id="texture-list"></select></label>
+        <label class="file">Subir textura<input id="texture" type="file" accept="image/*"></label>
+        <button type="button" id="texture-save">Descargar</button>
+        <button type="button" id="texture-remove">Borrar</button>
+        <label><input type="checkbox" id="wear-invert"> Invertir (si quita donde no es)</label>
+        <p class="hint">Se guardan en este equipo. Para pasarlas a otro: Descargar aquí y Subir allá.</p>
+      </div>
     </article>
     <article class="card step" data-step="6">
       <h2>6. ¿De qué tamaño?</h2>

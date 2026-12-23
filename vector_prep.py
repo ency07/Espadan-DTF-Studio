@@ -30,7 +30,9 @@ def clean(image, settings):
     width_mm = (settings['print_width_cm'] * 10 if settings.get('print_size_enabled')
                 else image.width / settings.get('output_dpi', 300) * 25.4)
     image = wear.apply(image, settings.get('wear_kind', 'none'), settings.get('wear_amount', 2),
-                       settings.get('wear_size', 100), settings.get('wear_seed', 1), width_mm)
+                       settings.get('wear_size', 100), settings.get('wear_seed', 1), width_mm,
+                       wear.load_texture(settings.get('wear_kind'), settings.get('wear_texture_path')),
+                       settings.get('wear_invert', False))
     source = np.asarray(image.convert('RGBA')).copy()
     for color, tolerance in _background_colors(settings):
         limit = max(1.0, tolerance * 2.55)

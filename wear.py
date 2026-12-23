@@ -7,9 +7,18 @@ and the printed file get the same marks.
 import numpy as np
 from PIL import Image, ImageDraw
 
-KINDS = ('none', 'dust', 'ink', 'cracks', 'scratches', 'weave')
+KINDS = ('none', 'dust', 'ink', 'cracks', 'scratches', 'weave', 'own')
 # Share of the area removed at each strength.
-SHARE = {'dust': (.05, .11, .2), 'ink': (.08, .16, .28), 'cracks': (.05, .09, .16), 'weave': (.09, .17, .27)}
+SHARE = {'dust': (.05, .11, .2), 'ink': (.08, .16, .28), 'cracks': (.05, .09, .16), 'weave': (.09, .17, .27), 'own': (.08, .16, .28)}
+
+
+def load_texture(kind, path):
+    """The user's picture, when the wear is made from it."""
+    if kind != 'own' or not path:
+        return None
+    with Image.open(path) as picture:
+        picture.load()
+        return picture.copy()
 
 
 def _noise(rng, w, h, cell):
@@ -76,11 +85,36 @@ def _scratches(rng, w, h, amount, mm, area_cm2, scale):
     return mask
 
 
-def apply(image, kind='none', amount=2, size=100, seed=1, width_mm=280):
+def _own(texture, w, h, size, seed, invert):
+    """The user's picture as a wear field. Its marks, dark or light, take the ink away."""
+    if texture.mode in ('RGBA', 'LA', 'P'):
+        texture = texture.convert('RGBA')
+        paper = Image.new('RGBA', texture.size, 'white')
+        paper.alpha_composite(texture)
+        texture = paper
+    tile_w = max(8, round(w * size / 100))
+    tile_h = max(8, round(tile_w * texture.height / texture.width))
+    gray = np.asarray(texture.convert('L').resize((tile_w, tile_h), Image.Resampling.LANCZOS), np.float32) / 255
+    # A mostly black picture carries its marks in white.
+    if (np.median(gray) < .5) != bool(invert):
+        gray = 1 - gray
+    low, high = np.percentile(gray, (.5, 99.5))
+    if high - low > .08:
+        gray = np.clip((gray - low) / (high - low), 0, 1)
+    # Mirrored copies join without seams.
+    block = np.block([[gray, gray[:, ::-1]], [gray[::-1], gray[::-1, ::-1]]])
+    rng = np.random.default_rng(int(seed))
+    top, left = (0, 0) if seed == 1 else (int(rng.integers(block.shape[0])), int(rng.integers(block.shape[1])))
+    rows = (np.arange(h) + top) % block.shape[0]
+    cols = (np.arange(w) + left) % block.shape[1]
+    return block[rows[:, None], cols[None, :]].astype(np.float32)
+
+
+def apply(image, kind='none', amount=2, size=100, seed=1, width_mm=280, texture=None, invert=False):
     """Return `image` worn down. `width_mm` is how wide it will be printed."""
     if kind not in KINDS:
         raise ValueError('Unknown wear.')
-    if kind == 'none':
+    if kind == 'none' or (kind == 'own' and texture is None):
         return image
     image = image.convert('RGBA')
     wide = max(1, round(width_mm))
@@ -93,8 +127,11 @@ def apply(image, kind='none', amount=2, size=100, seed=1, width_mm=280):
     if kind == 'scratches':
         mask = _scratches(rng, w, h, amount, mm, wide * tall / 100, scale)
     else:
-        field = _field(kind, rng, w, h, mm)
+        field = _own(texture, w, h, size, seed, invert) if kind == 'own' else _field(kind, rng, w, h, mm)
         limit = np.quantile(field[::3, ::3], SHARE[kind][amount - 1])
+        if kind == 'own':
+            # Never eat the background of the picture, only what stands out from it.
+            limit = min(limit, np.median(field[::3, ::3]) - .08)
         soft = max(float(field.std()) * .12, 1e-3)
         mask = Image.fromarray((np.clip((field - limit) / soft + .5, 0, 1) * 255).astype(np.uint8))
     mask = np.asarray(mask.resize(image.size, Image.Resampling.BILINEAR), np.uint16)

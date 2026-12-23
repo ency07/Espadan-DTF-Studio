@@ -13,7 +13,7 @@ import web_bridge
 from halftone_core import HalftoneProcessor as H
 
 ROOT = Path(__file__).resolve().parents[1]
-KINDS = [k for k in wear.KINDS if k != 'none']
+KINDS = [k for k in wear.KINDS if k not in ('none', 'own')]
 
 
 def solid(width=800, height=900):

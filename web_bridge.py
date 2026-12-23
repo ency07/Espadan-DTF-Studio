@@ -17,7 +17,8 @@ from simple import FABRICS, FACTORY, STYLES
 PREVIEW_DPI = 150
 EDITOR_SIDE = 2000  # the cut-out tools work on a copy no larger than this
 MASK_PATH = os.path.join(tempfile.gettempdir(), 'mi_forma.png')
-_state = {'source': None, 'designs': {}, 'mask': None}
+TEXTURE_PATH = os.path.join(tempfile.gettempdir(), 'mi_textura.png')
+_state = {'source': None, 'designs': {}, 'mask': None, 'texture': None}
 
 
 def _load(data):
@@ -70,11 +71,13 @@ def config(options):
                   edge_style=options.get('edge_style', 'none'), edge_amount=int(options.get('edge_amount', 2)),
                   edge_depth=int(options.get('edge_depth', 100)), edge_drop=int(options.get('edge_drop', 100)),
                   wear_kind=options.get('wear_kind', 'none'), wear_amount=int(options.get('wear_amount', 2)),
-                  wear_size=int(options.get('wear_size', 100)), wear_seed=int(options.get('wear_seed', 1)))
+                  wear_size=int(options.get('wear_size', 100)), wear_seed=int(options.get('wear_seed', 1)),
+                  wear_invert=bool(options.get('wear_invert', False)))
     # The width on screen always wins: a saved preset must not change it unseen.
     values.update({key: value for key, value in (options.get('advanced') or {}).items()
                    if key not in ('print_width_cm', 'print_size_enabled')})
     values['custom_mask_path'] = _state['mask']
+    values['wear_texture_path'] = _state['texture']
     return presets.validate(values)
 
 
@@ -106,6 +109,20 @@ def set_mask(data):
     return True
 
 
+def set_texture(data):
+    """The user's own picture to wear the art with."""
+    picture = _load(data)
+    picture.thumbnail((2400, 2400))
+    picture.save(TEXTURE_PATH, 'PNG')
+    _state['texture'] = TEXTURE_PATH
+    return True
+
+
+def clear_texture():
+    _state['texture'] = None
+    return True
+
+
 def usable(sets):
     """For each preset's advanced settings, whether the engine accepts them."""
     result = []
@@ -121,7 +138,7 @@ def usable(sets):
 def save_preset(options):
     """Same file format as the desktop program."""
     c = config(options)
-    c['custom_mask_path'] = None
+    c['custom_mask_path'] = c['wear_texture_path'] = None
     document = dict(format='espadan-dtf-preset', version=1, settings=c)
     return json.dumps(document, ensure_ascii=False, indent=2).encode('utf-8')
 
@@ -132,6 +149,7 @@ def load_preset(data):
         raise ValueError('Ese archivo no es una configuración de Espadan.')
     settings = presets.validate(document.get('settings'))
     settings.pop('custom_mask_path')
+    settings.pop('wear_texture_path')
     settings.pop('background')
     return settings
 
@@ -158,7 +176,8 @@ def finishes(options):
 def wears(options):
     """A piece of the open art with each kind of wear."""
     shown = previews.wear_samples(_state['source'], float(options['width_cm']), int(options.get('wear_amount', 2)),
-                                  int(options.get('wear_size', 100)), int(options.get('wear_seed', 1)))
+                                  int(options.get('wear_size', 100)), int(options.get('wear_seed', 1)),
+                                  texture=_state['texture'])
     return [[name, _png(image)] for name, image in shown.items()]
 
 
@@ -171,7 +190,8 @@ def render_args(c):
               'preserve_glow', 'protect_highlights', 'protect_details', 'glow_strength',
               'highlight_strength', 'detail_strength', 'clean_haze', 'haze_threshold', 'shadow_boost',
               'edge_style', 'edge_amount', 'edge_depth', 'edge_drop',
-              'wear_kind', 'wear_amount', 'wear_size', 'wear_seed')
+              'wear_kind', 'wear_amount', 'wear_size', 'wear_seed',
+              'wear_texture_path', 'wear_invert')
     args = {key: c[key] for key in direct}
     args['detail_radius'] = max(1, min(15, round(c['detail_width_mm'] / 25.4 * c['output_dpi'] / 2)))
     args['tone_reduction'] = ((c['shadow_reduction'], c['midtone_reduction'], c['light_reduction'])

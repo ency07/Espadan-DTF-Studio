@@ -50,11 +50,20 @@ def finish_samples(source, amount, size=200, depth=100, drop=100):
     return result
 
 
-def wear_samples(source, width_cm, amount=2, size=100, seed=1, cm=8.0, pixels=200):
+def wear_samples(source, width_cm, amount=2, size=100, seed=1, cm=8.0, pixels=200, texture=None):
     """A piece of the art, cm wide on the print, with each kind of wear: {kind: image}."""
     side = max(16, min(source.width, source.height, round(source.width * cm / width_cm)))
     piece = busiest_square(source.convert('RGBA'), side)
     shown_mm = width_cm * 10 * side / source.width
     piece = piece.resize((pixels * 2, pixels * 2), Image.Resampling.LANCZOS)
     return {kind: wear.apply(piece, kind, amount, size, seed, shown_mm).resize((pixels, pixels), Image.Resampling.LANCZOS)
-            for kind in wear.KINDS}
+            for kind in wear.KINDS if kind != 'own'} | {'own': _texture_thumb(texture, pixels)}
+
+
+def _texture_thumb(path, pixels):
+    """The loaded picture itself, so the button shows which one is in use."""
+    picture = wear.load_texture('own', path)
+    if picture is None:
+        return Image.new('RGBA', (pixels, pixels), (128, 128, 128, 40))
+    side = min(picture.size)
+    return picture.crop((0, 0, side, side)).convert('RGBA').resize((pixels, pixels), Image.Resampling.LANCZOS)

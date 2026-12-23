@@ -1,5 +1,11 @@
 # Changelog — Espadan DTF Studio Pro Edition
 
+## Subir mi propia textura
+
+- "Mi textura": una foto o escaneo tuyo se usa como desgaste; sus manchas se comen la tinta.
+- Las texturas se guardan en cada equipo (sin cuentas). Descargar y Subir las pasa a otro.
+- El preajuste recuerda cuál usa y avisa si no está en el equipo.
+
 ## Desgaste en todo el arte
 
 - Paso 5: polvo, tinta gastada, grietas, rayones y tela asomada, con fuerza, tamaño y "otra variación".

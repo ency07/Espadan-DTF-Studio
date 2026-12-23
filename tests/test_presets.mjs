@@ -29,3 +29,8 @@ test('keeps the wear over the whole art', () => {
   assert.deepEqual(clean([{ name: 'a', set }])[0].set, set);
   assert.deepEqual(clean([{ name: 'b', set: { wear_kind: 'lava', wear_size: 9, edge_only: true } }])[0].set, { edge_only: true });
 });
+
+test('keeps which texture of yours a preset uses', () => {
+  const set = { wear_kind: 'own', wear_texture: 'papel viejo.jpg', wear_invert: true };
+  assert.deepEqual(clean([{ name: 'a', set }])[0].set, set);
+});
