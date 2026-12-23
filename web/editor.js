@@ -1,5 +1,5 @@
 // The cut-out editor: draws the art on a canvas and turns pointer input into flags (see cut.js).
-import { SEL, CUT, KEEP, wand, polygon, select, apply, deselect, brush, cutMask, History } from './cut.js';
+import { SEL, CUT, KEEP, wand, polygon, select, apply, deselect, brush, cutMask, History, background } from './cut.js';
 
 const $ = id => document.getElementById(id);
 const HELP = {
@@ -153,6 +153,17 @@ export function createEditor() {
     unload() { art = flags = image = null; },
     show() { canvas.hidden = false; fit(); paint(); },
     hide() { canvas.hidden = true; },
+    /** Removes the plain colour around the art. False when the art has none. */
+    removeBackground() {
+      const found = background(art, width, height, Number($('tolerance').value));
+      if (!found) return false;
+      remember();
+      deselect(flags);
+      select(flags, found, true);
+      apply(flags, 'remove');
+      redraw();
+      return true;
+    },
     /** False, once, when there is a marked zone that was neither removed nor kept. */
     canLeave() {
       if (!flags || warned || !marked()) return true;

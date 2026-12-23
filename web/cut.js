@@ -3,16 +3,22 @@ export const SEL = 1, CUT = 2, KEEP = 4;
 
 /** Pixels similar to the clicked one and connected to it. Returns 0/1 per pixel. */
 export function wand(rgba, w, h, x, y, tolerance) {
-  const found = new Uint8Array(w * h);
   const seed = [0, 1, 2].map(c => {
     const near = [];
     for (let j = Math.max(0, y - 2); j <= Math.min(h - 1, y + 2); j++)
       for (let i = Math.max(0, x - 2); i <= Math.min(w - 1, x + 2); i++) near.push(rgba[(j * w + i) * 4 + c]);
     return near.sort((a, b) => a - b)[near.length >> 1];
   });
-  const like = p => rgba[p * 4 + 3] > 0 && Math.abs(rgba[p * 4] - seed[0]) <= tolerance &&
-    Math.abs(rgba[p * 4 + 1] - seed[1]) <= tolerance && Math.abs(rgba[p * 4 + 2] - seed[2]) <= tolerance;
-  const stack = [y * w + x];
+  const found = new Uint8Array(w * h);
+  flood(found, w, h, y * w + x, alike(rgba, seed, tolerance));
+  return found;
+}
+
+const alike = (rgba, seed, tolerance) => p => rgba[p * 4 + 3] > 0 && Math.abs(rgba[p * 4] - seed[0]) <= tolerance &&
+  Math.abs(rgba[p * 4 + 1] - seed[1]) <= tolerance && Math.abs(rgba[p * 4 + 2] - seed[2]) <= tolerance;
+
+function flood(found, w, h, start, like) {
+  const stack = [start];
   while (stack.length) {
     const p = stack.pop();
     if (found[p] || !like(p)) continue;
@@ -30,6 +36,20 @@ export function wand(rgba, w, h, x, y, tolerance) {
       }
     }
   }
+}
+
+/** The plain colour around the art, as 0/1 per pixel, or null when the edge is not mostly one colour. */
+export function background(rgba, w, h, tolerance) {
+  const edge = [];
+  for (let x = 0; x < w; x++) edge.push(x, (h - 1) * w + x);
+  for (let y = 1; y < h - 1; y++) edge.push(y * w, y * w + w - 1);
+  const opaque = edge.filter(p => rgba[p * 4 + 3] > 0);
+  if (!opaque.length) return null;
+  const seed = [0, 1, 2].map(c => opaque.map(p => rgba[p * 4 + c]).sort((a, b) => a - b)[opaque.length >> 1]);
+  const like = alike(rgba, seed, tolerance);
+  if (opaque.filter(like).length < edge.length * 0.6) return null;
+  const found = new Uint8Array(w * h);
+  for (const p of edge) flood(found, w, h, p, like);
   return found;
 }
 

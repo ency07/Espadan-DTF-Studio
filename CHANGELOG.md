@@ -1,5 +1,10 @@
 # Changelog — Espadan DTF Studio Pro Edition
 
+## Quitar fondo con un clic
+
+- Paso 2: botón "Quitar fondo" para fondos de un solo color (negro, blanco, amarillo...). No entra en las formas cerradas y se deshace en "Editar recorte".
+- Se probó un modelo de IA (ISNet) y se descartó: en ilustraciones borraba personajes y letreros.
+
 ## Un solo programa y un icono propio
 
 - "Ejecutar Espadan.bat" abre la misma ventana que el icono del escritorio (antes abría la pantalla vieja) y llama al instalador si falta algo.

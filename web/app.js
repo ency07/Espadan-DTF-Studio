@@ -320,6 +320,7 @@ function garment() {
 function buttons() {
   $('print').disabled = $('vector').disabled = $('tiff').disabled = $('save').disabled = !art || busy > 0;
   $('edit-cut').disabled = !art || busy > 0;
+  $('remove-bg').disabled = !art || busy > 0;
   $('cut-done').disabled = busy > 0;
   $('quote').disabled = $('sheets').disabled = !designs.length || busy > 0;
 }
@@ -484,6 +485,20 @@ $('edit-cut').onclick = () => run('Preparando el recorte…', async () => {
   editor.show();
   $('stage').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 });
+
+$('remove-bg').onclick = async () => {
+  let changed = false;
+  await run('Quitando el fondo…', async () => {
+    if (!editor.loaded) editor.load(await call('editor_pixels'));
+    if (!editor.removeBackground()) {
+      $('cut-info').textContent = 'No encontré un fondo de un solo color. Usa "Editar recorte" y la varita.';
+      return;
+    }
+    changed = await commitCut();
+    $('cut-info').textContent += ' Si borró de más: Editar recorte → Deshacer.';
+  });
+  if (changed) { preview(); drawSamples(); drawFinishSamples(); drawWearSamples(); }
+};
 
 async function commitCut() {
   const cut = editor.loaded && editor.commit();
