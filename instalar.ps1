@@ -1,5 +1,6 @@
 # Gets Espadan ready on any Windows PC. Safe to run again: it repairs what is missing.
 $ErrorActionPreference = 'Stop'
+trap { Write-Host $_; Write-Host 'Mientras tanto puedes usar la web: https://espadan-dtf-studio.vercel.app'; exit 1 }
 $here = $PSScriptRoot
 Set-Location $here
 
@@ -61,3 +62,4 @@ $link.WorkingDirectory = $here
 $link.IconLocation = Join-Path $here 'espadan.ico'
 $link.Save()
 Write-Host 'Listo: abre "Espadan DTF Studio" desde el escritorio.'
+Write-Host 'Tambien puedes usarlo sin instalar nada: https://espadan-dtf-studio.vercel.app'

@@ -108,6 +108,11 @@ class SinVentanaNegra(unittest.TestCase):
         self.assertEqual(len(shown), 1)
         self.assertIn('no abre', shown[0])
 
+    def test_downloaders_learn_about_the_web_version(self):
+        for name in ('README.md', 'instalar.ps1'):
+            text = (desktop_web.ROOT / name).read_text(encoding='utf-8')
+            self.assertIn('https://espadan-dtf-studio.vercel.app', text, name)
+
     def test_installer_covers_a_new_computer(self):
         script = (desktop_web.ROOT / 'instalar.ps1').read_text(encoding='ascii')
         for name in ('desktop_web.py', 'espadan.ico', 'pythonw.exe', 'requirements.txt', 'Python.Python.3.12'):

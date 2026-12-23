@@ -19,6 +19,10 @@ See [CHANGELOG.md](CHANGELOG.md) for the complete changes **from 0.001 to 0.005*
 
 ---
 
+## Úsalo en la web, sin instalar nada
+
+**https://espadan-dtf-studio.vercel.app**: funciona en el navegador (la primera vez tarda en cargar y necesita internet). Tu imagen se procesa en tu equipo, no se sube a ningún servidor.
+
 ## Instalar en un PC nuevo (Windows 10 u 11)
 
 1. En GitHub: botón **Code** → **Download ZIP**, y descomprímelo.
