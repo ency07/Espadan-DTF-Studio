@@ -1,5 +1,9 @@
 # Changelog — Espadan DTF Studio Pro Edition
 
+## Prueba: ventana de PC con la pantalla de la web
+
+- "Probar ventana nueva.bat" abre la pantalla de la web en una ventana, usando el motor instalado en el equipo. El programa de siempre no cambia.
+
 ## 0.012 (fase 1: que nada se arruine al imprimir)
 - El recorte de orilla deja enteras las letras y rayas de menos de 1 mm (PC y web).
 - Todas las tramas respetan el tono: un gris al 50 % cubre el 50 %. Cambia un poco cómo se ven también Puntos y Líneas en sombras y luces.
