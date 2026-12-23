@@ -1,3 +1,5 @@
+import io
+
 import numpy as np
 import edges
 from PIL import Image, ImageOps, ImageFilter
@@ -151,7 +153,27 @@ class HalftoneProcessor:
     def load_image(path):
         with Image.open(path) as source:
             info = source.info.copy()
-            image = ImageOps.exif_transpose(source).convert('RGBA')
+            image = ImageOps.exif_transpose(source)
+            image.load()
+        mode = image.mode
+        if mode.startswith('I') or mode == 'F':
+            # 16-bit grays: a plain conversion would clip almost everything to white.
+            values = np.asarray(image, dtype=np.float64)
+            if values.max() > 255:
+                values = values / 257
+            image = Image.fromarray(np.clip(np.rint(values), 0, 255).astype(np.uint8))
+        elif mode == 'CMYK' and info.get('icc_profile'):
+            try:
+                from PIL import ImageCms
+                image = ImageCms.profileToProfile(
+                    image, ImageCms.ImageCmsProfile(io.BytesIO(info['icc_profile'])),
+                    ImageCms.createProfile('sRGB'), outputMode='RGB')
+            except Exception:
+                pass  # Unreadable profile or no colour library: plain conversion below.
+        image = image.convert('RGBA')
+        if mode not in ('RGB', 'RGBA', 'P'):
+            info.pop('icc_profile', None)  # It described the old colour space.
+        image.info.clear()
         image.info.update(info)
         return image
 

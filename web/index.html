@@ -31,6 +31,7 @@
       <button type="button" id="help" aria-expanded="false">¿Cómo se usa?</button>
     </div>
   </div>
+  <div id="alert" role="alert" hidden><span></span><button type="button" id="alert-close">Cerrar</button></div>
   <div id="guide" hidden><ol></ol><button type="button" id="guide-ok" class="primary">Entendido</button></div>
 </header>
 
@@ -110,6 +111,7 @@
     <article class="card step" data-step="6">
       <h2>6. ¿De qué tamaño?</h2>
       <label>Ancho del estampado (cm)<input id="width" type="number" min="3" max="60" value="28" inputmode="decimal"></label>
+      <p id="width-note" class="note" hidden></p>
       <p class="hint" data-help="width"></p>
       <label>Recortar la orilla<select id="choke"><option value="0">No</option><option value="1" selected>Un poco</option><option value="2">Medio</option><option value="3">Bastante</option></select></label>
       <p class="hint" data-help="choke"></p>
@@ -163,11 +165,21 @@
   <aside class="side" aria-label="Resumen y descarga">
     <article class="card">
       <div id="done-box" hidden><h2>Qué se le hace a tu arte</h2><ul id="done"></ul></div>
+      <div id="review" hidden>
+        <h2>Revisa antes de imprimir</h2>
+        <ul id="problems"></ul>
+        <div class="row">
+          <button type="button" id="review-go" class="primary">Descargar así</button>
+          <button type="button" id="review-close">Volver a ajustar</button>
+        </div>
+      </div>
       <div class="export">
         <button id="print" class="primary" disabled>Descargar para imprimir (PNG)</button>
         <button id="tiff" disabled>Descargar en TIFF</button>
       </div>
       <button type="button" id="restore-all">Restablecer ajustes</button>
+      <button type="button" id="strip" disabled>Descargar tira de prueba</button>
+      <p class="hint">Imprímela una vez en tu maquila para saber qué tamaños de punto, raya y letra salen bien.</p>
     </article>
   </aside>
 

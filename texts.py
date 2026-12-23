@@ -11,7 +11,7 @@ STYLE_HELP = {
 FABRIC_HELP = 'Ese color no se imprime: lo pone la camiseta. Así gastas menos tinta.'
 EDGE_HELP = 'Marcado: solo quita el fondo de afuera. Desmarcado: quita ese color en todo el dibujo.'
 WIDTH_HELP = 'Qué tan ancho quedará en la camiseta. Un pecho completo suele ir de 25 a 30 cm.'
-CHOKE_HELP = 'Come un poquito la orilla para que no se asome el blanco. Ojo: puede borrar líneas muy finas.'
+CHOKE_HELP = 'Come un poquito la orilla para que no se asome el blanco. Las letras y líneas de menos de 1 mm se dejan enteras.'
 
 FINISHES = [('none', 'Recto', 'La imagen tal cual, con sus cuatro esquinas.'),
             ('worn', 'Desgastado', 'Orilla rota, como un afiche viejo.'),

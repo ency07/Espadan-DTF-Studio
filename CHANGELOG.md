@@ -1,5 +1,15 @@
 # Changelog — Espadan DTF Studio Pro Edition
 
+## 0.012 (fase 1: que nada se arruine al imprimir)
+- El recorte de orilla deja enteras las letras y rayas de menos de 1 mm (PC y web).
+- Todas las tramas respetan el tono: un gris al 50 % cubre el 50 %. Cambia un poco cómo se ven también Puntos y Líneas en sombras y luces.
+- Elipse vuelve a ser puntos en los tonos claros; antes se unía en rayas desde muy temprano.
+- Revisión antes de descargar: rayas finas, huecos y puntos sueltos marcados sobre el dibujo.
+- Tira de prueba a tamaño real para la maquila.
+- Grises de 16 bits y archivos CMYK se abren con su color.
+- Un ajuste guardado o una receta ya no cambian el ancho sin avisar; fuera de 3-60 cm la web lo corrige a la vista.
+- Web: los errores quedan en pantalla hasta cerrarlos; un archivo dañado no altera el arte abierto.
+
 ## 0.011 (correcciones de la auditoría)
 - Hoja de film (PC y web): cada diseño entra con el ancho real de su archivo, no con 28 cm, y avisa si lo cambias.
 - Tramas Cuadrado, Diamante, Euclidiana y Elipse (PC y web): ahora respetan el tamaño pedido; antes salían más finas.

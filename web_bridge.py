@@ -5,6 +5,7 @@ import os
 import tempfile
 import numpy as np
 from PIL import Image, ImageChops, ImageOps
+import preflight
 import presets
 import previews
 import sheet
@@ -20,16 +21,15 @@ _state = {'source': None, 'designs': {}, 'mask': None}
 
 
 def _load(data):
-    with Image.open(io.BytesIO(bytes(data))) as source:
-        info = source.info.copy()
-        image = ImageOps.exif_transpose(source).convert('RGBA')
-    image.info.update(info)
-    return image
+    return H.load_image(io.BytesIO(bytes(data)))
 
 
 def _png(image, dpi=None):
     buffer = io.BytesIO()
-    image.save(buffer, 'PNG', compress_level=3, **({'dpi': (dpi, dpi)} if dpi else {}))
+    options = {'dpi': (dpi, dpi)} if dpi else {}
+    if image.info.get('icc_profile'):
+        options['icc_profile'] = image.info['icc_profile']
+    image.save(buffer, 'PNG', compress_level=3, **options)
     return buffer.getvalue()
 
 
@@ -69,7 +69,9 @@ def config(options):
                   garment_color=options.get('garment_color'),
                   edge_style=options.get('edge_style', 'none'), edge_amount=int(options.get('edge_amount', 2)),
                   edge_depth=int(options.get('edge_depth', 100)), edge_drop=int(options.get('edge_drop', 100)))
-    values.update(options.get('advanced') or {})
+    # The width on screen always wins: a saved preset must not change it unseen.
+    values.update({key: value for key, value in (options.get('advanced') or {}).items()
+                   if key not in ('print_width_cm', 'print_size_enabled')})
     values['custom_mask_path'] = _state['mask']
     return presets.validate(values)
 
@@ -195,6 +197,16 @@ def render(options, final, show_removed=False, tiff=False):
         result.save(buffer, 'TIFF', compression='tiff_lzw', dpi=(args['output_dpi'],) * 2)
         return buffer.getvalue()
     return _png(result, args['output_dpi'])
+
+
+def check(options):
+    """Problems of the art at its printed size, plus a picture with them marked."""
+    problems, marked = preflight.check(_state['source'], render_args(config(options)))
+    return {'problems': problems, 'png': _png(marked) if problems else None}
+
+
+def test_strip():
+    return _png(preflight.test_strip(), 300)
 
 
 def original():

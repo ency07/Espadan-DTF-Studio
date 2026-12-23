@@ -19,7 +19,12 @@ const write = (key, value) => { try { localStorage.setItem(key, value); return t
 let mine = [];
 try { mine = clean(JSON.parse(read('preajustes') || '[]')); } catch {}
 
-function status(text, kind = '') { $('status').textContent = text; $('status').className = kind; }
+function status(text, kind = '') {
+  $('status').textContent = text; $('status').className = kind;
+  // An error stays on screen until it is closed: later work must not hide it.
+  if (kind === 'error') { $('alert').querySelector('span').textContent = text; $('alert').hidden = false; }
+}
+$('alert-close').onclick = () => { $('alert').hidden = true; };
 
 function call(name, args = [], bytes) {
   return new Promise((resolve, reject) => {
@@ -72,6 +77,7 @@ async function start() {
   if (first) apply(first.id, first.set);
   drawPresets();
   await sync();
+  $('strip').disabled = false;
   $('art').disabled = $('designs').disabled = $('load').disabled = $('mask').disabled = false;
   summaries();
   status(broken ? `El preajuste "${broken}" está dañado y no se cargó. Bórralo en "Mis preajustes".`
@@ -311,6 +317,7 @@ function show(url) {
 }
 
 function preview() {
+  closeReview();
   $('color-row').hidden = $('fabric').value !== 'Camiseta de color';
   $('stage').style.background = garment();
   quality();
@@ -326,19 +333,25 @@ function preview() {
     if (mine !== version) return;
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     previewUrl = URL.createObjectURL(new Blob([png], { type: 'image/png' }));
-    if (!$('compare').checked) show(previewUrl);
+    if (!$('compare').checked && $('review').hidden) show(previewUrl);
   }), 300);
 }
 
 $('art').onchange = async () => {
   const file = $('art').files[0];
   if (!file) return;
+  $('art').value = '';
   await run('Abriendo el arte…', async () => {
+    // Open first: if the file is damaged, the previous art and its cut stay as they were.
+    let opened;
+    try { opened = await call('open_art', [], await file.arrayBuffer()); }
+    catch { throw new Error(`No se pudo abrir "${file.name}": el archivo está dañado o no es una imagen.`); }
     leaveEditor();
     editor.unload();
     $('cut-info').textContent = '';
     cutPercent = 0;
-    art = await call('open_art', [], await file.arrayBuffer());
+    $('alert').hidden = true;
+    art = opened;
     art.name = file.name.replace(/\.[^.]+$/, '');
     $('file-info').textContent = `${file.name} · ${art.width} × ${art.height} px`;
     if (originalUrl) URL.revokeObjectURL(originalUrl);
@@ -361,7 +374,13 @@ for (const id of ['depth', 'drop']) {
   $(id).onchange = () => { preview(); drawFinishSamples(); };
 }
 $('fine-reset').onclick = () => { $('depth').value = $('drop').value = 100; drawFine(); preview(); drawFinishSamples(); };
-$('width').onchange = () => { preview(); drawSamples(); };
+$('width').onchange = () => {
+  const typed = Number($('width').value), used = options().width_cm;
+  $('width').value = used;
+  $('width-note').hidden = typed === used;
+  $('width-note').textContent = `El ancho va de 3 a 60 cm: lo dejé en ${used}.`;
+  preview(); drawSamples();
+};
 for (const id of ['edge', 'choke', 'removed']) $(id).onchange = preview;
 $('zoom').onchange = () => $('stage').classList.toggle('zoom', $('zoom').checked);
 $('compare').onchange = () => { if (art && previewUrl) show($('compare').checked ? originalUrl : previewUrl); };
@@ -466,11 +485,39 @@ function showGuide(visible) {
 $('guide-ok').onclick = () => { showGuide(false); write('guia-vista', '1'); };
 showGuide(!read('guia-vista'));
 
-$('print').onclick = () => withCut('Generando el archivo… puede tardar.', async () => {
+// The file is checked first; with problems, the user sees them marked and decides.
+let pendingDownload = null;
+function closeReview() {
+  if ($('review').hidden) return;
+  $('review').hidden = true;
+  pendingDownload = null;
+  if (previewUrl && !editing) show($('compare').checked ? originalUrl : previewUrl);
+}
+
+async function reviewed(message, save) {
+  closeReview();
+  await withCut('Revisando antes de imprimir…', async () => {
+    const { problems, png } = await call('check', [options()]);
+    if (!problems.length) { status(message, 'busy'); return save(); }
+    $('problems').replaceChildren(...problems.map(p => Object.assign(document.createElement('li'), { textContent: p.text })));
+    const url = URL.createObjectURL(new Blob([png], { type: 'image/png' }));
+    show(url);
+    pendingDownload = () => run(message, save);
+    $('review').hidden = false;
+    $('review').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  });
+}
+$('review-go').onclick = () => { const go = pendingDownload; closeReview(); if (go) go(); };
+$('review-close').onclick = closeReview;
+
+$('print').onclick = () => reviewed('Generando el archivo… puede tardar.', async () => {
   download(await call('render', [options(), true]), art.name + '_imprimir.png');
 });
-$('tiff').onclick = () => withCut('Generando el TIFF… puede tardar.', async () => {
+$('tiff').onclick = () => reviewed('Generando el TIFF… puede tardar.', async () => {
   download(await call('render', [options(), true, false, true]), art.name + '_imprimir.tif', 'image/tiff');
+});
+$('strip').onclick = () => run('Armando la tira de prueba…', async () => {
+  download(await call('test_strip'), 'tira_de_prueba_espadan.png');
 });
 
 $('vector').onclick = () => withCut('Preparando para Vector Magic…', async () => {
@@ -516,11 +563,15 @@ $('designs').onchange = async () => {
   const files = [...$('designs').files];
   $('designs').value = '';
   await run('Agregando diseños…', async () => {
+    const failed = [];
     for (const file of files) {
       const key = 'd' + (++nextId);
-      const { width_cm } = await call('add_design', [key], await file.arrayBuffer());
-      designs.push({ key, name: file.name, width_cm, natural: width_cm, copies: 1 });
+      try {
+        const { width_cm } = await call('add_design', [key], await file.arrayBuffer());
+        designs.push({ key, name: file.name, width_cm, natural: width_cm, copies: 1 });
+      } catch { failed.push(`"${file.name}"`); }
     }
+    if (failed.length) throw new Error(`No se agregó ${failed.join(', ')}: está dañado o vacío.`);
   });
   drawList(); buttons();
 };
@@ -765,6 +816,7 @@ $('restore-all').onclick = async () => {
 };
 $('remove-art').onclick = () => {
   if (cutPercent && !confirm('Se perderá el recorte que hiciste. ¿Quitar el arte?')) return;
+  closeReview();
   leaveEditor();
   editor.unload();
   version++;

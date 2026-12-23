@@ -1,6 +1,6 @@
 {
   "framework": null,
   "installCommand": "echo sin dependencias",
-  "buildCommand": "mkdir -p web/py && cp edges.py halftone_library.py halftone_core.py presets.py simple.py texts.py previews.py vector_prep.py sheet.py web_bridge.py web/py/",
+  "buildCommand": "mkdir -p web/py && cp edges.py halftone_library.py halftone_core.py presets.py simple.py texts.py previews.py vector_prep.py sheet.py preflight.py web_bridge.py web/py/",
   "outputDirectory": "web"
 }

@@ -7,6 +7,7 @@ from PyQt6.QtCore import QThread, QTimer, pyqtSignal
 from PyQt6.QtGui import QColor, QIcon, QPixmap
 from halftone_ui import HalftoneUI
 from halftone_core import HalftoneProcessor
+import preflight
 import presets
 from PIL.ImageQt import ImageQt
 import previews
@@ -59,6 +60,7 @@ class HalftoneApp:
         self.ui.btn_garment_color.clicked.connect(self.pick_garment_color)
         self.ui.btn_save.clicked.connect(self.save_image)
         self.ui.btn_vector.clicked.connect(self.export_vector)
+        self.ui.btn_strip.clicked.connect(self.save_test_strip)
         self.ui.btn_sheet.clicked.connect(lambda: SheetDialog(self.ui).exec())
         self.ui.combo_fabric.activated.connect(self.apply_simple)
         self.ui.combo_style.activated.connect(self.apply_simple)
@@ -246,7 +248,10 @@ class HalftoneApp:
     def select_preset(self, *_):
         name = self.ui.combo_preset.currentData()
         if name is not None:
-            self.apply_config(dict(presets.DEFAULTS, **presets.BUILTINS[name]))
+            # A recipe must not change the print size chosen on screen.
+            current = self.config()
+            kept = {key: current[key] for key in ('print_size_enabled', 'print_width_cm', 'output_dpi')}
+            self.apply_config(dict(presets.DEFAULTS, **kept, **presets.BUILTINS[name]))
 
     def save_preset(self):
         path, _ = QFileDialog.getSaveFileName(self.ui, 'Guardar configuración', 'My_DTF_Preset.json', 'Preset (*.json)')
@@ -513,8 +518,32 @@ class HalftoneApp:
             display = self.processed_image
         self.ui.update_image_display(display, self.source_image)
 
+    def review_before_saving(self):
+        """Show what may print badly and ask. True means go ahead."""
+        problems, marked = preflight.check(self.source_image, self.settings())
+        if not problems:
+            return True
+        self.ui.update_image_display(marked, self.source_image)
+        text = '\n\n'.join(problem['text'] for problem in problems)
+        answer = QMessageBox.question(self.ui, 'Revisa antes de imprimir', text + '\n\n¿Guardar así?')
+        self.refresh_preview()
+        return answer == QMessageBox.StandardButton.Yes
+
+    def save_test_strip(self):
+        path, _ = QFileDialog.getSaveFileName(self.ui, 'Guardar tira de prueba', 'tira_de_prueba.png', 'PNG (*.png)')
+        if not path:
+            return
+        if not path.lower().endswith('.png'):
+            path += '.png'
+        try:
+            HalftoneProcessor.save_image(preflight.test_strip(), path)
+        except Exception as error:
+            QMessageBox.warning(self.ui, 'No se pudo guardar', str(error))
+
     def save_image(self):
         if self.processed_image is None or not self.ui.btn_save.isEnabled():
+            return
+        if not self.review_before_saving():
             return
         path, _ = QFileDialog.getSaveFileName(self.ui, 'Guardar para imprimir', 'DTF_Ready.png',
                                               'PNG/TIFF (*.png *.tif *.tiff)')
