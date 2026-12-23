@@ -84,6 +84,25 @@ class HalftoneProcessor:
         return HalftoneProcessor._select_pixels(mask.shape, starts, lengths, outer[label])
 
     @staticmethod
+    def _shrink(mask, radius, grow=False):
+        """Square erosion (or dilation) of a boolean image. The image border does not erode."""
+        out = ~mask if grow else mask.copy()
+        for axis in (0, 1):
+            source = np.moveaxis(out.copy(), axis, 0)
+            target = np.moveaxis(out, axis, 0)
+            for step in range(1, radius + 1):
+                target[step:] &= source[:-step]
+                target[:-step] &= source[step:]
+        return ~out if grow else out
+
+    @staticmethod
+    def trim_edge(shape, pixels, protect):
+        """Shrink the silhouette by some pixels, leaving strokes up to 2 * protect wide untouched."""
+        core = HalftoneProcessor._shrink(shape, protect)
+        thick = HalftoneProcessor._shrink(core, protect + 3, grow=True)
+        return HalftoneProcessor._shrink(shape, pixels) | (shape & ~thick)
+
+    @staticmethod
     def detail_mask(image, radius):
         """Local top/bottom hats detect strokes narrower than the filter window.
 
@@ -329,11 +348,10 @@ class HalftoneProcessor:
                 mh, mw = mask.shape
                 ix = np.clip((xr % cell_size / cell_size * mw).astype(int), 0, mw - 1)
                 iy = np.clip((yr % cell_size / cell_size * mh).astype(int), 0, mh - 1)
-                screen = mask[iy, ix]
+                screen = mask[iy, ix] * 0.9 + 0.05
             else:
                 scale = 2 * np.pi / cell_size
-                screen = (getattr(PatternLibrary, shape_name)(xr * scale, yr * scale) + 1) / 2
-            screen = screen * 0.9 + 0.05
+                screen = np.clip(PatternLibrary.screen(shape_name, xr * scale, yr * scale), .002, .998)
 
             def threshold(tone):
                 value = (np.clip((tone - screen) * 12 + 0.5, 0, 1)
@@ -374,10 +392,10 @@ class HalftoneProcessor:
                 output[start:stop, :, :3] = np.clip(strip_rgb, 0, 255).astype(np.uint8)
         if shape_left is not None:
             # Trim the silhouette only: dots inside the design keep their size.
-            trimmed = Image.fromarray(shape_left)
-            for _ in range(choke_px):
-                trimmed = trimmed.filter(ImageFilter.MinFilter(3))
-            output[:, :, 3][np.asarray(trimmed) == 0] = 0
+            # Strokes under about 1 mm would vanish, so they are left as they are.
+            protect = max(choke_px + 1, round(6 * dpi / 300))
+            trimmed = HalftoneProcessor.trim_edge(shape_left > 0, choke_px, protect)
+            output[:, :, 3][~trimmed] = 0
         if min_dot_px and min_dot_px >= 2:
             HalftoneProcessor._remove_small_components(output[:, :, 3], min_dot_px * min_dot_px)
         result = Image.fromarray(output)
