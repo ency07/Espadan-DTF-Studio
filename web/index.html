@@ -95,7 +95,7 @@
       </div>
     </article>
     <article class="card step" data-step="5">
-      <h2>5. ¿Qué borde?</h2>
+      <h2>5. ¿Borde y desgaste?</h2>
       <p class="hint" data-help="finish"></p>
       <div id="finishes" class="thumbs" role="radiogroup" aria-label="Borde"></div>
       <p id="finish-help" class="hint"></p>
@@ -106,6 +106,14 @@
           <label>Tamaño de las gotas: <b id="drop-value">100%</b><input id="drop" type="range" min="40" max="250" step="10" value="100"></label>
         </div>
         <button type="button" id="fine-reset">Volver a 100%</button>
+      </div>
+      <h3>Desgaste en todo el arte</h3>
+      <div id="wears" class="thumbs" role="radiogroup" aria-label="Desgaste"></div>
+      <p id="wear-help" class="hint"></p>
+      <div id="wear-fine" hidden>
+        <label>¿Cuánto?<select id="wear-amount"><option value="1">Suave</option><option value="2" selected>Medio</option><option value="3">Fuerte</option></select></label>
+        <label>Tamaño de las marcas: <b id="wear-size-value">100%</b><input id="wear-size" type="range" min="50" max="300" step="10" value="100"></label>
+        <button type="button" id="wear-next">Otra variación</button>
       </div>
     </article>
     <article class="card step" data-step="6">

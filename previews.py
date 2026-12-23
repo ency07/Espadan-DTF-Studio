@@ -2,6 +2,7 @@
 import numpy as np
 from PIL import Image
 import edges
+import wear
 from halftone_core import HalftoneProcessor as H
 
 SAMPLE_CM = 5.0
@@ -47,3 +48,13 @@ def finish_samples(source, amount, size=200, depth=100, drop=100):
     for finish in edges.FINISHES:
         result[finish] = edges.apply(small, finish, amount, depth, drop)
     return result
+
+
+def wear_samples(source, width_cm, amount=2, size=100, seed=1, cm=8.0, pixels=200):
+    """A piece of the art, cm wide on the print, with each kind of wear: {kind: image}."""
+    side = max(16, min(source.width, source.height, round(source.width * cm / width_cm)))
+    piece = busiest_square(source.convert('RGBA'), side)
+    shown_mm = width_cm * 10 * side / source.width
+    piece = piece.resize((pixels * 2, pixels * 2), Image.Resampling.LANCZOS)
+    return {kind: wear.apply(piece, kind, amount, size, seed, shown_mm).resize((pixels, pixels), Image.Resampling.LANCZOS)
+            for kind in wear.KINDS}

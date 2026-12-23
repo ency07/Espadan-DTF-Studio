@@ -6,6 +6,7 @@ blended edge pixels to place outlines, and lets you pick the palette there.
 import numpy as np
 from PIL import Image
 import edges
+import wear
 from halftone_core import HalftoneProcessor as H
 
 THICK_SHAPES = ('line', 'wave', 'dot')
@@ -26,6 +27,10 @@ def clean(image, settings):
     """Original colors and resolution, background removed."""
     image = edges.apply(image, settings.get('edge_style', 'none'), settings.get('edge_amount', 2),
                         settings.get('edge_depth', 100), settings.get('edge_drop', 100))
+    width_mm = (settings['print_width_cm'] * 10 if settings.get('print_size_enabled')
+                else image.width / settings.get('output_dpi', 300) * 25.4)
+    image = wear.apply(image, settings.get('wear_kind', 'none'), settings.get('wear_amount', 2),
+                       settings.get('wear_size', 100), settings.get('wear_seed', 1), width_mm)
     source = np.asarray(image.convert('RGBA')).copy()
     for color, tolerance in _background_colors(settings):
         limit = max(1.0, tolerance * 2.55)

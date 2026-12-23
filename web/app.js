@@ -7,6 +7,7 @@ const pending = new Map();
 let nextId = 0, ready = false, art = null, busy = 0, version = 0, timer = 0, previewUrl = null;
 const designs = [];
 let finish = 'none', finishImages = {};
+let wearKind = 'none', wearSeed = 1, wearImages = {};
 let spec = null, style = 'Sólido limpio', advanced = {}, effective = {}, originalUrl = null, thumbTimer = 0;
 const inputs = new Map();
 const editor = createEditor();
@@ -68,7 +69,7 @@ async function start() {
   drawStyles();
   for (const [value, text] of spec.amounts) $('amount').add(new Option(text, value));
   $('amount').value = 2;
-  drawFinishes();
+  drawFinishes(); drawWears();
   drawControls();
   showTab('basic');
   initial = snapshot();
@@ -132,6 +133,37 @@ function drawFinishes() {
   }));
   $('finish-help').textContent = spec.finishes.find(entry => entry[0] === finish)[2];
   drawFine();
+}
+
+function drawWears() {
+  $('wears').replaceChildren(...spec.wears.map(([key, label, help]) => {
+    const button = Object.assign(document.createElement('button'), { type: 'button', title: help });
+    button.setAttribute('role', 'radio');
+    button.setAttribute('aria-checked', String(key === wearKind));
+    const picture = wearImages[key] ? Object.assign(document.createElement('img'), { src: wearImages[key], alt: '' })
+      : Object.assign(document.createElement('span'), { className: 'blank' });
+    picture.style.background = garment();
+    button.append(picture, label);
+    button.onclick = () => { wearKind = key; drawWears(); preview(); };
+    return button;
+  }));
+  $('wear-help').textContent = spec.wears.find(entry => entry[0] === wearKind)[2];
+  $('wear-fine').hidden = wearKind === 'none';
+  $('wear-size-value').textContent = $('wear-size').value + '%';
+}
+
+let wearTimer = 0;
+function drawWearSamples() {
+  if (!art) return;
+  clearTimeout(wearTimer);
+  wearTimer = setTimeout(() => run('Haciendo las muestras de desgaste…', async () => {
+    if (!art) return;
+    const list = await call('wears', [options()]);
+    if (!art) return;
+    Object.values(wearImages).forEach(url => URL.revokeObjectURL(url));
+    wearImages = Object.fromEntries(list.map(([key, png]) => [key, URL.createObjectURL(new Blob([png], { type: 'image/png' }))]));
+    drawWears();
+  }), 900);
 }
 
 // The fine edge controls only show where they do something.
@@ -291,6 +323,8 @@ function options() {
     garment_color: $('color').value,
     edge_style: finish, edge_amount: Number($('amount').value) || 2,
     edge_depth: Number($('depth').value), edge_drop: Number($('drop').value),
+    wear_kind: wearKind, wear_amount: Number($('wear-amount').value),
+    wear_size: Number($('wear-size').value), wear_seed: wearSeed,
   };
 }
 
@@ -360,11 +394,11 @@ $('art').onchange = async () => {
   if (art) { $('remove-art').hidden = false; openStep('p'); }
   preview();
   drawSamples();
-  drawFinishSamples();
+  drawFinishSamples(); drawWearSamples();
 };
 for (const id of ['fabric', 'color']) $(id).onchange = () => {
   for (const key of FABRIC_KEYS) delete advanced[key];
-  if (spec) { drawStyles(samples); drawFinishes(); }
+  if (spec) { drawStyles(samples); drawFinishes(); drawWears(); }
   preview();
   drawSamples();
 };
@@ -374,12 +408,16 @@ for (const id of ['depth', 'drop']) {
   $(id).onchange = () => { preview(); drawFinishSamples(); };
 }
 $('fine-reset').onclick = () => { $('depth').value = $('drop').value = 100; drawFine(); preview(); drawFinishSamples(); };
+$('wear-amount').onchange = () => { preview(); drawWearSamples(); };
+$('wear-size').oninput = () => { $('wear-size-value').textContent = $('wear-size').value + '%'; };
+$('wear-size').onchange = () => { preview(); drawWearSamples(); };
+$('wear-next').onclick = () => { wearSeed = wearSeed % 9999 + 1; preview(); drawWearSamples(); };
 $('width').onchange = () => {
   const typed = Number($('width').value), used = options().width_cm;
   $('width').value = used;
   $('width-note').hidden = typed === used;
   $('width-note').textContent = `El ancho va de 3 a 60 cm: lo dejé en ${used}.`;
-  preview(); drawSamples();
+  preview(); drawSamples(); drawWearSamples();
 };
 for (const id of ['edge', 'choke', 'removed']) $(id).onchange = preview;
 $('zoom').onchange = () => $('stage').classList.toggle('zoom', $('zoom').checked);
@@ -408,7 +446,8 @@ $('load').onchange = async () => {
     if (loaded.garment_color) $('color').value = loaded.garment_color;
     finish = loaded.edge_style; $('amount').value = loaded.edge_amount;
     $('depth').value = loaded.edge_depth; $('drop').value = loaded.edge_drop; drawFinishes();
-    for (const key of ['print_width_cm', 'edge_only', 'choke_px', 'print_size_enabled', 'garment_color', 'edge_style', 'edge_amount', 'edge_depth', 'edge_drop']) delete loaded[key];
+    setWear(loaded);
+    for (const key of ['print_width_cm', 'edge_only', 'choke_px', 'print_size_enabled', 'garment_color', 'edge_style', 'edge_amount', 'edge_depth', 'edge_drop', 'wear_kind', 'wear_amount', 'wear_size', 'wear_seed']) delete loaded[key];
     advanced = loaded;
   });
   preview();
@@ -449,12 +488,12 @@ $('cut-done').onclick = async () => {
   if (!editor.canLeave()) return;
   let changed = false;
   await run('Aplicando el recorte…', async () => { changed = await commitCut(); });
-  if (changed) { preview(); drawSamples(); drawFinishSamples(); }
+  if (changed) { preview(); drawSamples(); drawFinishSamples(); drawWearSamples(); }
 };
 
 // Downloads always include a cut that is still open in the editor.
 async function withCut(message, task) {
-  await run(message, async () => { if (editing && await commitCut()) { preview(); drawSamples(); drawFinishSamples(); } await task(); });
+  await run(message, async () => { if (editing && await commitCut()) { preview(); drawSamples(); drawFinishSamples(); drawWearSamples(); } await task(); });
 }
 
 for (const button of document.querySelectorAll('[data-go]')) button.onclick = () => {
@@ -657,7 +696,8 @@ function summaries() {
   text('2', cutPercent ? `Quitado ${cutPercent.toFixed(0)}%` : 'Sin recorte');
   text('3', $('fabric').value);
   text('4', style);
-  text('5', spec?.finishes.find(entry => entry[0] === finish)[1] ?? '');
+  text('5', [spec?.finishes.find(entry => entry[0] === finish)[1],
+             wearKind !== 'none' && spec?.wears.find(entry => entry[0] === wearKind)[1]].filter(Boolean).join(' + '));
   text('6', options().width_cm + ' cm');
 }
 
@@ -667,6 +707,8 @@ function snapshot() {
     fabric: $('fabric').value, color: $('color').value, style, edge_only: $('edge').checked,
     choke_px: Number($('choke').value), edge_style: finish, edge_amount: Number($('amount').value) || 2,
     edge_depth: Number($('depth').value), edge_drop: Number($('drop').value),
+    wear_kind: wearKind, wear_amount: Number($('wear-amount').value),
+    wear_size: Number($('wear-size').value), wear_seed: wearSeed,
     advanced: { ...advanced },
   };
 }
@@ -681,9 +723,19 @@ function setControls(set) {
   if (set.edge_amount) $('amount').value = set.edge_amount;
   // Presets saved before these controls existed mean the normal size.
   if (set.edge_style) { $('depth').value = set.edge_depth ?? 100; $('drop').value = set.edge_drop ?? 100; }
+  // A preset without wear means no wear.
+  if (set.edge_style) setWear(set);
   if (set.advanced) advanced = { ...set.advanced };
   drawStyles(samples);
   drawFinishes();
+}
+
+function setWear(set) {
+  wearKind = set.wear_kind ?? 'none';
+  $('wear-amount').value = set.wear_amount ?? 2;
+  $('wear-size').value = set.wear_size ?? 100;
+  wearSeed = set.wear_seed ?? 1;
+  drawWears();
 }
 
 function findPreset(id) {
@@ -704,7 +756,7 @@ function refresh() {
   drawPresets();
   preview();
   drawSamples();
-  drawFinishSamples();
+  drawFinishSamples(); drawWearSamples();
 }
 
 $('factory').onclick = $('mine').onclick = async event => {
@@ -821,10 +873,10 @@ $('remove-art').onclick = () => {
   leaveEditor();
   editor.unload();
   version++;
-  clearTimeout(timer); clearTimeout(thumbTimer); clearTimeout(finishTimer);
+  clearTimeout(timer); clearTimeout(thumbTimer); clearTimeout(finishTimer); clearTimeout(wearTimer);
   art = null; cutPercent = 0;
-  for (const url of [previewUrl, originalUrl, ...Object.values(samples), ...Object.values(finishImages)]) if (url) URL.revokeObjectURL(url);
-  previewUrl = originalUrl = null; samples = {}; finishImages = {};
+  for (const url of [previewUrl, originalUrl, ...Object.values(samples), ...Object.values(finishImages), ...Object.values(wearImages)]) if (url) URL.revokeObjectURL(url);
+  previewUrl = originalUrl = null; samples = {}; finishImages = {}; wearImages = {};
   $('preview').removeAttribute('src'); $('preview').hidden = true;
   $('stage').querySelector('p').hidden = false;
   $('art').value = '';

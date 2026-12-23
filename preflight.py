@@ -33,7 +33,7 @@ def check(image, args):
     plain = dict(args, output_dpi=CHECK_DPI, print_width_cm=width, lpi=None, pattern_size=30,
                  shape_name='dot', custom_mask_path=None, halftone_entire=False, dither_method=None,
                  ink_reduction=0, tone_reduction=None, alpha_halftone=False, choke_px=0, min_dot_px=1,
-                 clean_haze=False, preserve_glow=False, protect_details=False, edge_style='none')
+                 clean_haze=False, preserve_glow=False, protect_details=False, edge_style='none', wear_kind='none')
     result = H.process_image(image, **plain)
     shape = np.asarray(result.getchannel('A')) >= 128
     grow = lambda mask, radius: H._shrink(mask, radius, grow=True)

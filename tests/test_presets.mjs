@@ -23,3 +23,9 @@ test('a preset with a JavaScript reserved key does not break the list', () => {
   const list = clean(JSON.parse('[{"name":"x","set":{"__proto__":1,"toString":2,"edge_only":true}}]'));
   assert.deepEqual(list, [{ name: 'x', set: { edge_only: true } }]);
 });
+
+test('keeps the wear over the whole art', () => {
+  const set = { wear_kind: 'cracks', wear_amount: 3, wear_size: 150, wear_seed: 4 };
+  assert.deepEqual(clean([{ name: 'a', set }])[0].set, set);
+  assert.deepEqual(clean([{ name: 'b', set: { wear_kind: 'lava', wear_size: 9, edge_only: true } }])[0].set, { edge_only: true });
+});

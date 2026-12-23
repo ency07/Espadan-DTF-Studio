@@ -1,5 +1,11 @@
 # Changelog — Espadan DTF Studio Pro Edition
 
+## Desgaste en todo el arte
+
+- Paso 5: polvo, tinta gastada, grietas, rayones y tela asomada, con fuerza, tamaño y "otra variación".
+- Las marcas se dibujan en milímetros: la vista y el archivo final muestran lo mismo.
+- Se guarda en los preajustes.
+
 ## Prueba: ventana de PC con la pantalla de la web
 
 - "Poner Espadan en el escritorio.bat" crea un icono que abre la ventana sin consola; si falla, muestra un aviso.

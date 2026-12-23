@@ -19,6 +19,12 @@ FINISHES = [('none', 'Recto', 'La imagen tal cual, con sus cuatro esquinas.'),
             ('brush', 'Brochazos', 'Como pintado con brocha.'),
             ('splatter', 'Salpicado', 'Orilla rota con gotas alrededor.')]
 AMOUNTS = [(1, 'Poco'), (2, 'Medio'), (3, 'Mucho')]
+WEARS = [('none', 'Sin desgaste', 'El arte completo, como está.'),
+         ('dust', 'Polvo', 'Puntitos faltantes, como estampado con muchos lavados.'),
+         ('ink', 'Tinta gastada', 'Manchas grandes donde la tinta quedó débil.'),
+         ('cracks', 'Grietas', 'Cuarteado, como un estampado viejo que se abrió.'),
+         ('scratches', 'Rayones', 'Líneas finas cruzando el arte.'),
+         ('weave', 'Tela asomada', 'Se alcanza a ver el tejido por zonas.')]
 FINISH_HELP = 'Para que no se vea como un parche cuadrado.'
 
 SHAPES = [('dot', 'Puntos'), ('line', 'Líneas rectas'), ('wave', 'Líneas onduladas'), ('diamond', 'Diamantes'),
@@ -136,6 +142,8 @@ def summary(c):
         lines.append('Se protegen: ' + ', '.join(kept) + '.')
     if c.get('edge_style', 'none') != 'none':
         lines.append(f"Borde: {dict((k, n) for k, n, _ in FINISHES)[c['edge_style']].lower()}.")
+    if c.get('wear_kind', 'none') != 'none':
+        lines.append(f"Desgaste: {dict((k, n) for k, n, _ in WEARS)[c['wear_kind']].lower()}.")
     if c['choke_px']:
         lines.append(f"Se recorta {c['choke_px']} px de la orilla.")
     if c['min_dot_px'] > 1:

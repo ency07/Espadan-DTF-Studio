@@ -13,6 +13,10 @@ const RULES = {
   edge_amount: v => [1, 2, 3].includes(v),
   edge_depth: v => Number.isInteger(v) && v >= 40 && v <= 200,
   edge_drop: v => Number.isInteger(v) && v >= 40 && v <= 250,
+  wear_kind: v => ['none', 'dust', 'ink', 'cracks', 'scratches', 'weave'].includes(v),
+  wear_amount: v => [1, 2, 3].includes(v),
+  wear_size: v => Number.isInteger(v) && v >= 50 && v <= 300,
+  wear_seed: v => Number.isInteger(v) && v >= 1 && v <= 9999,
   advanced: v => v !== null && typeof v === 'object' && !Array.isArray(v),
 };
 

@@ -2,6 +2,7 @@ import io
 
 import numpy as np
 import edges
+import wear
 from PIL import Image, ImageOps, ImageFilter
 from halftone_library import PatternLibrary
 
@@ -190,7 +191,8 @@ class HalftoneProcessor:
                       glow_strength=75, highlight_strength=70, detail_strength=85,
                       detail_radius=2, tone_reduction=None, output_dpi=None,
                       print_width_cm=None, lpi=None, cancelled=None,
-                      edge_style='none', edge_amount=2, edge_depth=100, edge_drop=100):
+                      edge_style='none', edge_amount=2, edge_depth=100, edge_drop=100,
+                      wear_kind='none', wear_amount=2, wear_size=100, wear_seed=1):
         """Create transparent print gaps; pattern size is in source pixels.
 
         Knockout fades colors near the garment color. Reduction lowers alpha
@@ -265,6 +267,7 @@ class HalftoneProcessor:
             else:
                 garment_rgb = tuple(int(c) for c in garment_color)
         image = edges.apply(image, edge_style, edge_amount, edge_depth, edge_drop)
+        image = wear.apply(image, wear_kind, wear_amount, wear_size, wear_seed, image.width / dpi * 25.4)
         source = np.asarray(image.convert('RGBA'))
         h, w = source.shape[:2]
         output = np.empty_like(source)
