@@ -446,6 +446,7 @@ async function commitCut() {
 }
 
 $('cut-done').onclick = async () => {
+  if (!editor.canLeave()) return;
   let changed = false;
   await run('Aplicando el recorte…', async () => { changed = await commitCut(); });
   if (changed) { preview(); drawSamples(); drawFinishSamples(); }

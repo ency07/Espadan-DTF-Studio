@@ -14,7 +14,14 @@ export function createEditor() {
   const canvas = $('editor'), context = canvas.getContext('2d');
   const history = new History(20);
   let art = null, width = 0, height = 0, flags = null, image = null;
-  let tool = 'wand', add = true, zoom = 1, drag = null, frame = 0, dirty = false;
+  let tool = 'wand', add = true, zoom = 1, drag = null, frame = 0, dirty = false, warned = false;
+
+  const minus = document.querySelector('[data-add="0"]');
+  const marked = () => flags.some(f => f & SEL);
+  function setAdd(value) {
+    add = value;
+    for (const button of document.querySelectorAll('[data-add]')) button.setAttribute('aria-pressed', String((button.dataset.add === '1') === value));
+  }
 
   function paint() {
     frame = 0;
@@ -30,6 +37,9 @@ export function createEditor() {
       out[i] = r; out[i + 1] = g; out[i + 2] = b; out[i + 3] = a;
     }
     context.putImageData(image, 0, 0);
+    // Unmarking only makes sense with something marked; otherwise the wand would seem broken.
+    minus.disabled = !marked();
+    if (minus.disabled && !add) setAdd(true);
     if (drag?.points) {
       context.beginPath();
       drag.points.forEach(([x, y], n) => (n ? context.lineTo(x, y) : context.moveTo(x, y)));
@@ -53,7 +63,7 @@ export function createEditor() {
     return [(event.clientX - box.left) * width / box.width, (event.clientY - box.top) * height / box.height];
   };
   const radius = () => Number($('size').value) * width / 800;
-  const remember = () => { history.push(flags); dirty = true; };
+  const remember = () => { history.push(flags); dirty = true; warned = false; };
 
   canvas.addEventListener('pointerdown', event => {
     if (event.button > 0) return;
@@ -112,13 +122,14 @@ export function createEditor() {
   }
 
   for (const button of document.querySelectorAll('button[data-tool]')) button.onclick = () => choose(button.dataset.tool);
-  for (const button of document.querySelectorAll('[data-add]')) button.onclick = () => {
-    add = button.dataset.add === '1';
-    for (const other of document.querySelectorAll('[data-add]')) other.setAttribute('aria-pressed', String(other === button));
-  };
+  for (const button of document.querySelectorAll('[data-add]')) button.onclick = () => setAdd(button.dataset.add === '1');
   const act = change => () => { remember(); change(); redraw(); };
-  $('cut-remove').onclick = act(() => apply(flags, 'remove'));
-  $('cut-keep').onclick = act(() => apply(flags, 'keep'));
+  const onMarked = mode => () => {
+    if (!marked()) { $('tool-help').textContent = 'No hay nada marcado. Toca primero la zona: se pone rosada.'; return; }
+    remember(); apply(flags, mode); $('tool-help').textContent = HELP[tool]; redraw();
+  };
+  $('cut-remove').onclick = onMarked('remove');
+  $('cut-keep').onclick = onMarked('keep');
   $('cut-deselect').onclick = act(() => deselect(flags));
   $('cut-reset').onclick = act(() => flags.fill(0));
   $('cut-undo').onclick = () => { if (history.undo(flags)) { dirty = true; redraw(); } };
@@ -142,6 +153,13 @@ export function createEditor() {
     unload() { art = flags = image = null; },
     show() { canvas.hidden = false; fit(); paint(); },
     hide() { canvas.hidden = true; },
+    /** False, once, when there is a marked zone that was neither removed nor kept. */
+    canLeave() {
+      if (!flags || warned || !marked()) return true;
+      warned = true;
+      $('tool-help').textContent = 'Tienes una zona marcada sin quitar. Toca "Quitar lo marcado", o "Terminar recorte" otra vez para dejarla.';
+      return false;
+    },
     /** The mask to apply, or null when nothing changed since the last call. */
     commit() {
       if (!dirty) return null;
