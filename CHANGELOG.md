@@ -1,5 +1,11 @@
 # Changelog — Espadan DTF Studio Pro Edition
 
+## Color y contraste
+
+- Paso 4: brillo, contraste, intensidad del color y "Mejorar solo" para artes apagados.
+- Solo cambia el color de la tinta: lo que se imprime y lo que se quita queda igual.
+- Se aplica al archivo final y al de vectorizar, y se guarda en los preajustes.
+
 ## Subir mi propia textura
 
 - "Mi textura": una foto o escaneo tuyo se usa como desgaste; sus manchas se comen la tinta.

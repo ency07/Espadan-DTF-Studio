@@ -34,3 +34,8 @@ test('keeps which texture of yours a preset uses', () => {
   const set = { wear_kind: 'own', wear_texture: 'papel viejo.jpg', wear_invert: true };
   assert.deepEqual(clean([{ name: 'a', set }])[0].set, set);
 });
+
+test('keeps the color adjustments of a preset', () => {
+  const set = { color_auto: true, color_brightness: -10, color_contrast: 20, color_saturation: 30 };
+  assert.deepEqual(clean([{ name: 'a', set }])[0].set, set);
+});

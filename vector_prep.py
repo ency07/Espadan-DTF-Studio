@@ -5,6 +5,7 @@ blended edge pixels to place outlines, and lets you pick the palette there.
 """
 import numpy as np
 from PIL import Image
+import color_adjust
 import edges
 import wear
 from halftone_core import HalftoneProcessor as H
@@ -25,6 +26,7 @@ def _background_colors(settings):
 
 def clean(image, settings):
     """Original colors and resolution, background removed."""
+    art = image
     image = edges.apply(image, settings.get('edge_style', 'none'), settings.get('edge_amount', 2),
                         settings.get('edge_depth', 100), settings.get('edge_drop', 100))
     width_mm = (settings['print_width_cm'] * 10 if settings.get('print_size_enabled')
@@ -42,7 +44,8 @@ def clean(image, settings):
             match = match * H.connected_to_border((distance < limit) | (source[:, :, 3] == 0))
         source[:, :, 3] = np.rint(source[:, :, 3] * (1 - match)).astype(np.uint8)
     H._remove_small_components(source[:, :, 3], 9)
-    return Image.fromarray(source)
+    return color_adjust.apply(Image.fromarray(source), settings.get('color_brightness', 0), settings.get('color_contrast', 0),
+                       settings.get('color_saturation', 0), settings.get('color_auto', False), art)
 
 
 def thick(image, settings, shape='line', cells_across=110, angle=45):

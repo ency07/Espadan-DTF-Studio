@@ -335,6 +335,7 @@ function options() {
     wear_kind: wearKind, wear_amount: Number($('wear-amount').value),
     wear_size: Number($('wear-size').value), wear_seed: wearSeed,
     wear_texture: textureName, wear_invert: $('wear-invert').checked,
+    ...colorOptions(),
   };
 }
 
@@ -457,7 +458,7 @@ $('load').onchange = async () => {
     finish = loaded.edge_style; $('amount').value = loaded.edge_amount;
     $('depth').value = loaded.edge_depth; $('drop').value = loaded.edge_drop; drawFinishes();
     setWear(loaded);
-    for (const key of ['print_width_cm', 'edge_only', 'choke_px', 'print_size_enabled', 'garment_color', 'edge_style', 'edge_amount', 'edge_depth', 'edge_drop', 'wear_kind', 'wear_amount', 'wear_size', 'wear_seed', 'wear_invert']) delete loaded[key];
+    for (const key of ['print_width_cm', 'edge_only', 'choke_px', 'print_size_enabled', 'garment_color', 'edge_style', 'edge_amount', 'edge_depth', 'edge_drop', 'wear_kind', 'wear_amount', 'wear_size', 'wear_seed', 'wear_invert', 'color_auto', ...COLORS]) delete loaded[key];
     advanced = loaded;
   });
   preview();
@@ -720,9 +721,27 @@ function snapshot() {
     wear_kind: wearKind, wear_amount: Number($('wear-amount').value),
     wear_size: Number($('wear-size').value), wear_seed: wearSeed,
     wear_texture: textureName, wear_invert: $('wear-invert').checked,
+    ...colorOptions(),
     advanced: { ...advanced },
   };
 }
+
+const COLORS = ['color_brightness', 'color_contrast', 'color_saturation'];
+const colorOptions = () => Object.fromEntries([['color_auto', $('color_auto').checked],
+  ...COLORS.map(key => [key, Number($(key).value)])]);
+const showColors = () => COLORS.forEach(key => {
+  const value = Number($(key).value);
+  $(key + '-value').textContent = value > 0 ? '+' + value : String(value);
+});
+// A preset without color changes means the original colors.
+function setColors(set) {
+  $('color_auto').checked = !!set.color_auto;
+  for (const key of COLORS) $(key).value = set[key] ?? 0;
+  showColors();
+}
+for (const key of COLORS) { $(key).oninput = showColors; $(key).onchange = () => preview(); }
+$('color_auto').onchange = () => preview();
+$('color-reset').onclick = () => { setColors({}); preview(); };
 
 function setControls(set) {
   if (set.fabric) $('fabric').value = set.fabric;
@@ -735,7 +754,7 @@ function setControls(set) {
   // Presets saved before these controls existed mean the normal size.
   if (set.edge_style) { $('depth').value = set.edge_depth ?? 100; $('drop').value = set.edge_drop ?? 100; }
   // A preset without wear means no wear.
-  if (set.edge_style) setWear(set);
+  if (set.edge_style) { setWear(set); setColors(set); }
   if (set.advanced) advanced = { ...set.advanced };
   drawStyles(samples);
   drawFinishes();

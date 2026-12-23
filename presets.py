@@ -15,7 +15,7 @@ DEFAULTS = dict(ink_reduction=0, reduction_target='all', knockout_black=False,
                 midtone_reduction=30, light_reduction=15, pattern_size=30, angle=22,
                 shape_name='dot', alpha_halftone=True, antialias=True,
                 print_size_enabled=False, print_width_cm=30., output_dpi=300,
-                lpi_enabled=False, lpi=30., edge_style='none', edge_amount=2, edge_depth=100, edge_drop=100, wear_kind='none', wear_amount=2, wear_size=100, wear_seed=1, wear_texture_path=None, wear_invert=False, background='transparent', custom_mask_path=None)
+                lpi_enabled=False, lpi=30., edge_style='none', edge_amount=2, edge_depth=100, edge_drop=100, wear_kind='none', wear_amount=2, wear_size=100, wear_seed=1, wear_texture_path=None, wear_invert=False, color_brightness=0, color_contrast=0, color_saturation=0, color_auto=False, background='transparent', custom_mask_path=None)
 
 BUILTINS = {
     'Clean start': {},
@@ -46,7 +46,8 @@ RANGES = dict(ink_reduction=(0, 100), black_tolerance=(0, 100), white_tolerance=
               detail_width_mm=(.1, 2), shadow_reduction=(0, 100), midtone_reduction=(0, 100),
               light_reduction=(0, 100), pattern_size=(5, 100), angle=(0, 90),
               print_width_cm=(.1, 200), output_dpi=(72, 1200), lpi=(5, 120), edge_amount=(1, 3),
-              edge_depth=(40, 200), edge_drop=(40, 250), wear_amount=(1, 3), wear_size=(50, 300), wear_seed=(1, 9999))
+              edge_depth=(40, 200), edge_drop=(40, 250), wear_amount=(1, 3), wear_size=(50, 300), wear_seed=(1, 9999),
+              color_brightness=(-50, 50), color_contrast=(-50, 50), color_saturation=(-50, 50))
 CHOICES = dict(reduction_target=('all', 'black', 'white', 'both'),
                shape_name=('dot', 'line', 'square', 'cross', 'diamond', 'euclidean', 'ellipse', 'wave', 'custom'),
                dither_method=(None, 'floyd-steinberg', 'bayer'),

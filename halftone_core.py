@@ -1,6 +1,7 @@
 import io
 
 import numpy as np
+import color_adjust
 import edges
 import wear
 from PIL import Image, ImageOps, ImageFilter
@@ -193,7 +194,8 @@ class HalftoneProcessor:
                       print_width_cm=None, lpi=None, cancelled=None,
                       edge_style='none', edge_amount=2, edge_depth=100, edge_drop=100,
                       wear_kind='none', wear_amount=2, wear_size=100, wear_seed=1,
-                      wear_texture_path=None, wear_invert=False):
+                      wear_texture_path=None, wear_invert=False,
+                      color_brightness=0, color_contrast=0, color_saturation=0, color_auto=False):
         """Create transparent print gaps; pattern size is in source pixels.
 
         Knockout fades colors near the garment color. Reduction lowers alpha
@@ -267,6 +269,7 @@ class HalftoneProcessor:
                 garment_rgb = (int(hc[0:2], 16), int(hc[2:4], 16), int(hc[4:6], 16))
             else:
                 garment_rgb = tuple(int(c) for c in garment_color)
+        art = image
         image = edges.apply(image, edge_style, edge_amount, edge_depth, edge_drop)
         image = wear.apply(image, wear_kind, wear_amount, wear_size, wear_seed, image.width / dpi * 25.4,
                            wear.load_texture(wear_kind, wear_texture_path), wear_invert)
@@ -432,6 +435,8 @@ class HalftoneProcessor:
             # Remove stray semi-transparent pixels (white haze).
             alpha_arr[alpha_arr < alpha_threshold] = 0
             result.putalpha(Image.fromarray(alpha_arr.astype(np.uint8), mode='L'))
+        # Colors change last: what prints and what is left out stays the same.
+        result = color_adjust.apply(result, color_brightness, color_contrast, color_saturation, color_auto, art)
         for key in ('dpi', 'icc_profile'):
             if key in info:
                 result.info[key] = info[key]

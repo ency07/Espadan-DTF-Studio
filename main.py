@@ -441,6 +441,8 @@ class HalftoneApp:
                     wear_kind=config.get('wear_kind', 'none'), wear_amount=config.get('wear_amount', 2),
                     wear_size=config.get('wear_size', 100), wear_seed=config.get('wear_seed', 1),
                     wear_texture_path=config.get('wear_texture_path'), wear_invert=config.get('wear_invert', False),
+                    color_brightness=config.get('color_brightness', 0), color_contrast=config.get('color_contrast', 0),
+                    color_saturation=config.get('color_saturation', 0), color_auto=config.get('color_auto', False),
                     tone_floor=config['tone_floor'], tone_invert=config['tone_invert'],
                     antialias=self.ui.chk_antialias.isChecked(),
                     min_dot_px=config['min_dot_px'],

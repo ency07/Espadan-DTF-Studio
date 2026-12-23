@@ -72,7 +72,11 @@ def config(options):
                   edge_depth=int(options.get('edge_depth', 100)), edge_drop=int(options.get('edge_drop', 100)),
                   wear_kind=options.get('wear_kind', 'none'), wear_amount=int(options.get('wear_amount', 2)),
                   wear_size=int(options.get('wear_size', 100)), wear_seed=int(options.get('wear_seed', 1)),
-                  wear_invert=bool(options.get('wear_invert', False)))
+                  wear_invert=bool(options.get('wear_invert', False)),
+                  color_brightness=int(options.get('color_brightness', 0)),
+                  color_contrast=int(options.get('color_contrast', 0)),
+                  color_saturation=int(options.get('color_saturation', 0)),
+                  color_auto=bool(options.get('color_auto', False)))
     # The width on screen always wins: a saved preset must not change it unseen.
     values.update({key: value for key, value in (options.get('advanced') or {}).items()
                    if key not in ('print_width_cm', 'print_size_enabled')})
@@ -191,7 +195,8 @@ def render_args(c):
               'highlight_strength', 'detail_strength', 'clean_haze', 'haze_threshold', 'shadow_boost',
               'edge_style', 'edge_amount', 'edge_depth', 'edge_drop',
               'wear_kind', 'wear_amount', 'wear_size', 'wear_seed',
-              'wear_texture_path', 'wear_invert')
+              'wear_texture_path', 'wear_invert',
+              'color_brightness', 'color_contrast', 'color_saturation', 'color_auto')
     args = {key: c[key] for key in direct}
     args['detail_radius'] = max(1, min(15, round(c['detail_width_mm'] / 25.4 * c['output_dpi'] / 2)))
     args['tone_reduction'] = ((c['shadow_reduction'], c['midtone_reduction'], c['light_reduction'])

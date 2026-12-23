@@ -79,6 +79,14 @@
       <h2>4. ¿Qué estilo?</h2>
       <div id="styles" class="thumbs" role="radiogroup" aria-label="Estilo"></div>
       <p id="style-help" class="hint"></p>
+      <h3>Color y contraste</h3>
+      <div id="color-box">
+        <label><input type="checkbox" id="color_auto"> Mejorar solo (para artes apagados)</label>
+        <label>Brillo: <b id="color_brightness-value">0</b><input id="color_brightness" type="range" min="-50" max="50" step="5" value="0"></label>
+        <label>Contraste: <b id="color_contrast-value">0</b><input id="color_contrast" type="range" min="-50" max="50" step="5" value="0"></label>
+        <label>Intensidad del color: <b id="color_saturation-value">0</b><input id="color_saturation" type="range" min="-50" max="50" step="5" value="0"></label>
+        <button type="button" id="color-reset">Colores originales</button>
+      </div>
       <div id="screen" hidden>
         <h3>La trama</h3>
         <p id="screen-note" class="hint" hidden>Con este estilo la trama solo se ve en degradados y bordes suaves.</p>
