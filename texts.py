@@ -157,8 +157,5 @@ def summary(c):
         lines.append('Se limpia el velo blanco.')
     return lines
 
-ZONE_SUMMARY = {'solid': 'La zona marcada sale a color lleno, sin trama.',
-                'dot': 'La zona marcada lleva su propia trama de puntos.',
-                'line': 'La zona marcada lleva su propia trama de líneas.',
-                'square': 'La zona marcada lleva su propia trama de cuadros.',
-                'diamond': 'La zona marcada lleva su propia trama de rombos.'}
+ZONE_SUMMARY = {'solid': 'color lleno, sin trama', 'dot': 'trama de puntos', 'line': 'trama de líneas',
+                'square': 'trama de cuadros', 'diamond': 'trama de rombos'}

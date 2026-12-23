@@ -19,11 +19,12 @@ PREVIEW_DPI = 150
 EDITOR_SIDE = 2000  # the cut-out tools work on a copy no larger than this
 MASK_PATH = os.path.join(tempfile.gettempdir(), 'mi_forma.png')
 TEXTURE_PATH = os.path.join(tempfile.gettempdir(), 'mi_textura.png')
-_state = {'source': None, 'designs': {}, 'mask': None, 'texture': None, 'zone': None}
+_state = {'source': None, 'designs': {}, 'mask': None, 'texture': None, 'zones': []}
 
-# The screen of the marked zone: ángulo per shape, lines per inch per size.
+# The screen of each marked zone: angle per shape, lines per inch per size.
 ZONE_ANGLES = {'solid': 0, 'dot': 22, 'line': 45, 'square': 45, 'diamond': 45}
 ZONE_SIZES = {'grueso': 15, 'medio': 25, 'fino': 35}
+ZONE_LIMIT = 6
 
 
 def _load(data):
@@ -40,7 +41,7 @@ def _png(image, dpi=None):
 
 
 def open_art(data):
-    _state['zone'] = None
+    _state['zones'] = []
     _state['source'] = _state['original'] = _load(data)
     return {'width': _state['source'].width, 'height': _state['source'].height}
 
@@ -52,25 +53,39 @@ def editor_pixels():
     return {'width': image.width, 'height': image.height, 'data': image.tobytes()}
 
 
-def set_zone(width, height, data):
-    """The part of the art (255 in the mask) that gets its own screen."""
+def add_zone(width, height, data):
+    """Another part of the art (255 in the mask) with its own screen. Returns how many there are."""
     zone = Image.frombytes('L', (width, height), bytes(data))
-    _state['zone'] = zone if zone.getbbox() else None
-    return _state['zone'] is not None
+    if zone.getbbox():
+        if len(_state['zones']) >= ZONE_LIMIT:
+            raise ValueError(f'Ya hay {ZONE_LIMIT} zonas. Quita una para marcar otra.')
+        _state['zones'].append(zone)
+    return len(_state['zones'])
 
 
-def clear_zone():
-    _state['zone'] = None
+def remove_zone(number):
+    del _state['zones'][int(number)]
+    return len(_state['zones'])
+
+
+def zone_choices(options):
+    """(shape, size) chosen for each marked zone, in order."""
+    chosen = options.get('zones') or []
+    result = []
+    for index in range(len(_state['zones'])):
+        pick = chosen[index] if index < len(chosen) else {}
+        shape, size = pick.get('shape') or 'line', pick.get('size') or 'medio'
+        if shape not in ZONE_ANGLES or size not in ZONE_SIZES:
+            raise ValueError('Esa trama de zona no existe.')
+        result.append((shape, size))
+    return result
 
 
 def zone_args(options):
-    if _state['zone'] is None:
+    if not _state['zones']:
         return {}
-    shape = options.get('zone_shape') or 'line'
-    if shape not in ZONE_ANGLES:
-        raise ValueError('Esa trama de zona no existe.')
-    return {'zone_mask': _state['zone'], 'zone_shape': shape, 'zone_angle': ZONE_ANGLES[shape],
-            'zone_lpi': ZONE_SIZES[options.get('zone_size') or 'medio']}
+    return {'zones': [(mask, shape, ZONE_SIZES[size], ZONE_ANGLES[shape])
+                      for mask, (shape, size) in zip(_state['zones'], zone_choices(options))]}
 
 
 def set_cut(width, height, data):
@@ -128,8 +143,7 @@ def values(options):
     """Current value of every setting and the plain-words summary."""
     c = config(options)
     summary = texts.summary(c)
-    if _state['zone'] is not None:
-        summary.append(texts.ZONE_SUMMARY[zone_args(options)['zone_shape']])
+    summary += [f'Zona {number}: {texts.ZONE_SUMMARY[shape]}.' for number, (shape, _) in enumerate(zone_choices(options), 1)]
     return {'values': c, 'summary': summary, 'mask': _state['mask'] is not None}
 
 

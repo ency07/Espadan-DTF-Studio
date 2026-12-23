@@ -1,9 +1,10 @@
 # Changelog — Espadan DTF Studio Pro Edition
 
-## Trama en una zona
+## Trama por zonas
 
 - Paso 4: se marca una parte del arte (varita o a mano) y esa parte lleva otra forma y tamaño de punto, o queda a color lleno.
-- La zona no se guarda en los preajustes: pertenece a cada arte.
+- Hasta 6 zonas, cada una con su trama; donde se cruzan manda la última.
+- Las zonas no se guardan en los preajustes: pertenecen a cada arte.
 
 ## Quitar fondo con un clic
 

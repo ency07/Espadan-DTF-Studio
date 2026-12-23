@@ -105,16 +105,9 @@
         <button type="button" id="screen-reset">Volver a lo del estilo</button>
       </div>
       <h3>Trama en una zona</h3>
-      <p class="hint">Marca una parte del arte y dale un punto distinto al resto, o déjala a color lleno.</p>
-      <button type="button" id="zone-pick" disabled>Marcar zona</button>
-      <div id="zone-box" hidden>
-        <label>En la zona<select id="zone_shape">
-          <option value="line">Líneas</option><option value="dot">Puntos</option><option value="diamond">Rombos</option>
-          <option value="square">Cuadros</option><option value="solid">Sin trama (color lleno)</option></select></label>
-        <label>Tamaño<select id="zone_size">
-          <option value="grueso">Grueso</option><option value="medio" selected>Medio</option><option value="fino">Fino</option></select></label>
-        <button type="button" id="zone-clear">Quitar zona</button>
-      </div>
+      <p class="hint">Marca partes del arte y dale a cada una su punto, o déjalas a color lleno. Hasta 6.</p>
+      <button type="button" id="zone-pick" disabled>Marcar una zona</button>
+      <ol id="zones"></ol>
     </article>
     <article class="card step" data-step="5">
       <h2>5. ¿Borde y desgaste?</h2>

@@ -198,7 +198,7 @@ class HalftoneProcessor:
                       wear_texture_path=None, wear_invert=False,
                       color_brightness=0, color_contrast=0, color_saturation=0, color_auto=False,
                       contour_mm=0, contour_color='#ffffff',
-                      zone_mask=None, zone_shape='line', zone_lpi=25, zone_angle=45):
+                      zones=None):
         """Create transparent print gaps; pattern size is in source pixels.
 
         Knockout fades colors near the garment color. Reduction lowers alpha
@@ -309,11 +309,12 @@ class HalftoneProcessor:
                     near[start:start + 256] = (diff ** 2).sum(axis=2) < limit
                 outer_garment = HalftoneProcessor.connected_to_border(near | (source[:, :, 3] == 0))
         shape_left = np.zeros((h, w), dtype=np.uint8) if choke_px else None
-        zone = None
-        if zone_mask is not None:  # a part of the art with its own screen
-            zone = np.asarray(zone_mask.convert('L').resize((w, h), Image.Resampling.BILINEAR)) >= 128
-            zone_scale = 2 * np.pi / max(3.0, dpi / zone_lpi)
-            zone_cos, zone_sin = np.cos(np.radians(zone_angle)), np.sin(np.radians(zone_angle))
+        # Parts of the art with their own screen: (mask, shape, lines per inch, angle). A later one wins.
+        labels = None
+        if zones:
+            labels = np.zeros((h, w), dtype=np.uint8)
+            for number, (part, *_) in enumerate(zones, 1):
+                labels[np.asarray(part.convert('L').resize((w, h), Image.Resampling.BILINEAR)) >= 128] = number
         for start in range(0, h, 256):
             if cancelled is not None and cancelled():
                 raise InterruptedError('Render cancelled.')
@@ -323,8 +324,11 @@ class HalftoneProcessor:
             alpha = pixels[:, :, 3].astype(np.float32) / 255
             original_alpha = alpha.copy()
             light = (rgb[:, :, 0] * .299 + rgb[:, :, 1] * .587 + rgb[:, :, 2] * .114) / 255
-            inside = None if zone is None else zone[start:stop]
-            if halftone_entire or inside is not None:
+            here = None if labels is None else labels[start:stop]
+            solid = None
+            if here is not None:
+                solid = np.isin(here, [n for n, zone in enumerate(zones, 1) if zone[1] == 'solid'])
+            if halftone_entire or here is not None:
                 opaque = original_alpha >= 0.999
                 value = 1 - light if tone_invert else light
 
@@ -333,9 +337,9 @@ class HalftoneProcessor:
 
                 if halftone_entire:
                     alpha = np.where(opaque, lift(tone_floor / 100), alpha)
-                if inside is not None:
-                    own = original_alpha if zone_shape == 'solid' else lift(.35)
-                    alpha = np.where(inside & opaque, own, alpha)
+                if here is not None:
+                    alpha = np.where(solid & opaque, original_alpha, alpha)
+                    alpha = np.where((here > 0) & ~solid & opaque, lift(.35), alpha)
             highlight = HalftoneProcessor.smoothstep(.65, .95, light)
             chroma = (rgb.max(axis=2) - rgb.min(axis=2)) / 255
             # Colored dark halos and existing soft-alpha edges are likely glow regions.
@@ -389,8 +393,8 @@ class HalftoneProcessor:
                 reduction = (shadow_weight * tone_reduction[0] + mid_weight * tone_reduction[1] +
                              light_weight * tone_reduction[2]) / 100
             removed = reduction * weights[reduction_target] * (1 - protection)
-            if inside is not None and zone_shape == 'solid':
-                removed = np.where(inside, 0, removed)
+            if solid is not None:
+                removed = np.where(solid, 0, removed)
             alpha *= 1 - removed
             y = np.arange(start, stop, dtype=np.float32)[:, None]
             xr, yr = x * cosine - y * sine, x * sine + y * cosine
@@ -402,10 +406,13 @@ class HalftoneProcessor:
             else:
                 scale = 2 * np.pi / cell_size
                 screen = np.clip(PatternLibrary.screen(shape_name, xr * scale, yr * scale), .002, .998)
-            if inside is not None and zone_shape != 'solid':
-                zx, zy = x * zone_cos - y * zone_sin, x * zone_sin + y * zone_cos
-                other = PatternLibrary.screen(zone_shape, zx * zone_scale, zy * zone_scale)
-                screen = np.where(inside, np.clip(other, .002, .998), screen)
+            for number, (_, shape, lines, turn) in enumerate(zones or (), 1):
+                if shape == 'solid':
+                    continue
+                turn, step = np.radians(turn), 2 * np.pi / max(3.0, dpi / lines)
+                zx, zy = x * np.cos(turn) - y * np.sin(turn), x * np.sin(turn) + y * np.cos(turn)
+                other = PatternLibrary.screen(shape, zx * step, zy * step)
+                screen = np.where(here == number, np.clip(other, .002, .998), screen)
 
             def threshold(tone):
                 value = (np.clip((tone - screen) * 12 + 0.5, 0, 1)
@@ -424,8 +431,8 @@ class HalftoneProcessor:
             else:
                 rendered_alpha = (threshold(alpha) if ink_reduction or tone_reduction is not None else
                                   np.rint(alpha * 255).astype(np.uint8))
-                if inside is not None and zone_shape != 'solid':
-                    rendered_alpha = np.where(inside, threshold(alpha), rendered_alpha)
+                if here is not None:
+                    rendered_alpha = np.where((here > 0) & ~solid, threshold(alpha), rendered_alpha)
             if alpha_halftone:
                 output[start:stop, :, :3] = pixels[:, :, :3]
             else:

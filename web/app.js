@@ -13,6 +13,7 @@ let textureName = '', textureNames = [];
 let spec = null, style = 'Sólido limpio', advanced = {}, effective = {}, originalUrl = null, thumbTimer = 0;
 const inputs = new Map();
 const editor = createEditor();
+let zones = [];  // the parts of the art with their own screen
 let editing = false;
 let active = null, initial = null, cutPercent = 0;
 
@@ -339,7 +340,7 @@ function options() {
     wear_texture: textureName, wear_invert: $('wear-invert').checked,
     ...colorOptions(),
     contour_mm: Number($('contour_mm').value), contour_color: $('contour_color').value,
-    zone_shape: $('zone_shape').value, zone_size: $('zone_size').value,
+    zones: zones.map(({ shape, size }) => ({ shape, size })),
   };
 }
 
@@ -398,7 +399,7 @@ $('art').onchange = async () => {
     leaveEditor();
     editor.unload();
     $('cut-info').textContent = '';
-    $('zone-box').hidden = true;
+    zones = []; drawZones();
     cutPercent = 0;
     $('alert').hidden = true;
     art = opened;
@@ -513,17 +514,56 @@ $('zone-use').onclick = async () => {
   if (!zone) return;
   await run('Guardando la zona…', async () => {
     await commitCut();
-    await call('set_zone', [zone.width, zone.height], zone.mask.buffer);
-    $('zone-box').hidden = false;
+    await call('add_zone', [zone.width, zone.height], zone.mask.slice().buffer);
+    zones.push({ shape: 'line', size: 'medio', picture: zonePicture(zone) });
+    drawZones();
     summaries();
   });
   preview();
 };
-$('zone-clear').onclick = async () => {
-  await run('Quitando la zona…', async () => { await call('clear_zone'); $('zone-box').hidden = true; });
-  preview();
-};
-for (const id of ['zone_shape', 'zone_size']) $(id).onchange = () => preview();
+
+// The art in small, with the zone in pink, to tell the zones apart.
+function zonePicture({ width, height, mask }) {
+  const small = document.createElement('canvas'), scale = 56 / Math.max(width, height);
+  small.width = Math.round(width * scale); small.height = Math.round(height * scale);
+  const context = small.getContext('2d'), full = document.createElement('canvas');
+  full.width = width; full.height = height;
+  const pixels = full.getContext('2d').createImageData(width, height);
+  for (let p = 0; p < mask.length; p++) if (mask[p]) pixels.data.set([255, 0, 160, 210], p * 4);
+  full.getContext('2d').putImageData(pixels, 0, 0);
+  context.drawImage($('editor'), 0, 0, small.width, small.height);
+  context.drawImage(full, 0, 0, small.width, small.height);
+  return small.toDataURL();
+}
+
+const ZONE_SHAPES = [['line', 'Líneas'], ['dot', 'Puntos'], ['diamond', 'Rombos'], ['square', 'Cuadros'], ['solid', 'Lleno']];
+const ZONE_SIZES = [['grueso', 'Grueso'], ['medio', 'Medio'], ['fino', 'Fino']];
+
+function drawZones() {
+  $('zones').replaceChildren(...zones.map((zone, index) => {
+    const item = document.createElement('li'), picture = new Image();
+    picture.src = zone.picture;
+    picture.alt = `Zona ${index + 1}`;
+    const choice = (key, list, label) => {
+      const select = document.createElement('select');
+      select.dataset.zone = key;
+      select.setAttribute('aria-label', `${label} de la zona ${index + 1}`);
+      for (const [value, text] of list) select.add(new Option(text, value));
+      select.value = zone[key];
+      select.onchange = () => { zone[key] = select.value; preview(); };
+      return select;
+    };
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.textContent = 'Quitar';
+    remove.onclick = async () => {
+      await run('Quitando la zona…', async () => { await call('remove_zone', [index]); zones.splice(index, 1); drawZones(); });
+      preview();
+    };
+    item.append(picture, choice('shape', ZONE_SHAPES, 'Trama'), choice('size', ZONE_SIZES, 'Tamaño'), remove);
+    return item;
+  }));
+}
 
 async function commitCut() {
   const cut = editor.loaded && editor.commit();
