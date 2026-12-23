@@ -3,8 +3,10 @@ import http.client
 import io
 import json
 import struct
+import tempfile
 import threading
 import unittest
+from pathlib import Path
 
 from PIL import Image
 
@@ -90,3 +92,24 @@ class Ventana(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class SinVentanaNegra(unittest.TestCase):
+    """Opened from the desktop icon there is no console: a failure must still be seen."""
+
+    def test_failure_is_shown_and_logged(self):
+        def broken():
+            raise RuntimeError('no abre')
+        shown = []
+        with tempfile.TemporaryDirectory() as folder:
+            log = Path(folder) / 'error.log'
+            desktop_web.run(broken, shown.append, log)
+            self.assertIn('no abre', log.read_text(encoding='utf-8'))
+        self.assertEqual(len(shown), 1)
+        self.assertIn('no abre', shown[0])
+
+    def test_shortcut_points_to_existing_files(self):
+        script = (desktop_web.ROOT / 'acceso_directo.ps1').read_text(encoding='ascii')
+        for name in ('desktop_web.py', 'espadan.ico', 'pythonw.exe'):
+            self.assertIn(name, script)
+        self.assertEqual(Image.open(desktop_web.ROOT / 'espadan.ico').format, 'ICO')

@@ -23,3 +23,6 @@ tests/*.png
 dist/
 build/
 web/py/
+
+# Desktop window
+espadan-*.log

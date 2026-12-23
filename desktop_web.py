@@ -2,7 +2,9 @@
 import inspect
 import json
 import struct
+import sys
 import threading
+import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -112,5 +114,23 @@ def main():
     server.shutdown()
 
 
+def tell(message):
+    if sys.platform == 'win32':
+        import ctypes
+        ctypes.windll.user32.MessageBoxW(None, message, 'Espadan DTF Studio', 0x10)
+
+
+def run(start, notify, log):
+    """Opened from the icon there is no console, so a failure is shown on screen and kept in a file."""
+    try:
+        start()
+    except Exception as error:
+        log.write_text(traceback.format_exc(), encoding='utf-8')
+        notify(f'No se pudo abrir la ventana:\n{error}\n\nEl detalle quedó en {log}')
+
+
 if __name__ == '__main__':
-    main()
+    log = ROOT / 'espadan-error.log'
+    if sys.stderr is None:  # pythonw: nowhere to write
+        sys.stdout = sys.stderr = open(ROOT / 'espadan-ventana.log', 'w', encoding='utf-8')
+    run(main, tell, log)

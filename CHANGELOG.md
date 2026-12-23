@@ -2,6 +2,7 @@
 
 ## Prueba: ventana de PC con la pantalla de la web
 
+- "Poner Espadan en el escritorio.bat" crea un icono que abre la ventana sin consola; si falla, muestra un aviso.
 - "Probar ventana nueva.bat" abre la pantalla de la web en una ventana, usando el motor instalado en el equipo. El programa de siempre no cambia.
 
 ## 0.012 (fase 1: que nada se arruine al imprimir)
