@@ -1,4 +1,5 @@
 """Portable, validated settings; presets never contain the source design."""
+from halftone_library import SHAPES
 import json
 import math
 import re
@@ -49,7 +50,7 @@ RANGES = dict(ink_reduction=(0, 100), black_tolerance=(0, 100), white_tolerance=
               edge_depth=(40, 200), edge_drop=(40, 250), wear_amount=(1, 3), wear_size=(50, 300), wear_seed=(1, 9999),
               color_brightness=(-50, 50), color_contrast=(-50, 50), color_saturation=(-50, 50), contour_mm=(0, 8))
 CHOICES = dict(reduction_target=('all', 'black', 'white', 'both'),
-               shape_name=('dot', 'line', 'square', 'cross', 'diamond', 'euclidean', 'ellipse', 'wave', 'custom'),
+               shape_name=SHAPES + ('custom',),
                dither_method=(None, 'floyd-steinberg', 'bayer'),
                edge_style=('none', 'worn', 'vignette', 'brush', 'splatter'),
                wear_kind=('none', 'dust', 'ink', 'cracks', 'scratches', 'weave', 'own'),

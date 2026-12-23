@@ -1,5 +1,11 @@
 # Changelog — Espadan DTF Studio Pro Edition
 
+## Tramas nuevas
+
+- Seis tramas más: líneas de grabado que engordan con la luz del arte, líneas cruzadas, círculos, ladrillo, estrellas y cruz latina.
+- También sirven en las zonas. Las estrellas, las cruces y los círculos no se inclinan.
+- Falta confirmar en impresión DTF qué grosor sale bien con cada una.
+
 ## Trama por zonas
 
 - Paso 4: se marca una parte del arte (varita o a mano) y esa parte lleva otra forma y tamaño de punto, o queda a color lleno.

@@ -6,7 +6,18 @@ import contour
 import edges
 import wear
 from PIL import Image, ImageOps, ImageFilter
-from halftone_library import PatternLibrary
+from halftone_library import PatternLibrary, SHAPES, UPRIGHT
+
+
+def shape_screen(name, x, y, width, height, angle, cell):
+    """The 0-1 screen of a shape over a strip of the art."""
+    if name == 'rings':
+        x, y = x - (width - 1) / 2, y - (height - 1) / 2
+    theta = np.radians(0 if name in UPRIGHT else angle)
+    cosine, sine = np.cos(theta), np.sin(theta)
+    scale = 2 * np.pi / cell
+    screen = PatternLibrary.screen(name, (x * cosine - y * sine) * scale, (x * sine + y * cosine) * scale)
+    return np.clip(screen, .002, .998)
 
 
 class HalftoneProcessor:
@@ -218,7 +229,7 @@ class HalftoneProcessor:
             raise ValueError('Output DPI must be between 72 and 1200.')
         if reduction_target not in ('all', 'black', 'white', 'both'):
             raise ValueError('Unknown reduction target.')
-        if shape_name not in ('dot', 'line', 'square', 'cross', 'diamond', 'euclidean', 'ellipse', 'wave', 'custom'):
+        if shape_name not in SHAPES + ('custom',):
             raise ValueError('Unknown pattern shape.')
         if shape_name == 'custom' and not custom_mask_path:
             raise ValueError('Load a custom mask before selecting custom shape.')
@@ -315,6 +326,10 @@ class HalftoneProcessor:
             labels = np.zeros((h, w), dtype=np.uint8)
             for number, (part, *_) in enumerate(zones, 1):
                 labels[np.asarray(part.convert('L').resize((w, h), Image.Resampling.BILINEAR)) >= 128] = number
+        # Engraving lines take their width from a softened copy of the art's tone.
+        smooth = None
+        if shape_name == 'swell' or any(zone[1] == 'swell' for zone in zones or ()):
+            smooth = np.asarray(image.convert('L').filter(ImageFilter.GaussianBlur(cell_size / 4)))
         for start in range(0, h, 256):
             if cancelled is not None and cancelled():
                 raise InterruptedError('Render cancelled.')
@@ -340,6 +355,16 @@ class HalftoneProcessor:
                 if here is not None:
                     alpha = np.where(solid & opaque, original_alpha, alpha)
                     alpha = np.where((here > 0) & ~solid & opaque, lift(.35), alpha)
+            if smooth is not None:
+                value = smooth[start:stop].astype(np.float32) / 255
+                value = .3 + .65 * (1 - value if tone_invert else value)
+                lined = np.zeros(alpha.shape, dtype=bool)
+                if shape_name == 'swell':
+                    lined |= True if here is None else here == 0
+                for number, zone in enumerate(zones or (), 1):
+                    if zone[1] == 'swell':
+                        lined |= here == number
+                alpha = np.where(lined & (original_alpha >= .999), value, alpha)
             highlight = HalftoneProcessor.smoothstep(.65, .95, light)
             chroma = (rgb.max(axis=2) - rgb.min(axis=2)) / 255
             # Colored dark halos and existing soft-alpha edges are likely glow regions.
@@ -404,15 +429,12 @@ class HalftoneProcessor:
                 iy = np.clip((yr % cell_size / cell_size * mh).astype(int), 0, mh - 1)
                 screen = mask[iy, ix] * 0.9 + 0.05
             else:
-                scale = 2 * np.pi / cell_size
-                screen = np.clip(PatternLibrary.screen(shape_name, xr * scale, yr * scale), .002, .998)
+                screen = shape_screen(shape_name, x, y, w, h, angle, cell_size)
             for number, (_, shape, lines, turn) in enumerate(zones or (), 1):
                 if shape == 'solid':
                     continue
-                turn, step = np.radians(turn), 2 * np.pi / max(3.0, dpi / lines)
-                zx, zy = x * np.cos(turn) - y * np.sin(turn), x * np.sin(turn) + y * np.cos(turn)
-                other = PatternLibrary.screen(shape, zx * step, zy * step)
-                screen = np.where(here == number, np.clip(other, .002, .998), screen)
+                other = shape_screen(shape, x, y, w, h, turn, max(3.0, dpi / lines))
+                screen = np.where(here == number, other, screen)
 
             def threshold(tone):
                 value = (np.clip((tone - screen) * 12 + 0.5, 0, 1)
