@@ -104,13 +104,17 @@ def make_server(port=PORT):
 
 def main():
     import webview
+    if sys.platform == 'win32':  # own taskbar button and icon, not Python's
+        import ctypes
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('Espadan.DTFStudio')
     server = make_server()
     threading.Thread(target=server.serve_forever, daemon=True).start()
     webview.settings['ALLOW_DOWNLOADS'] = True  # each download asks where to save
     webview.create_window('Espadan DTF Studio', f'http://127.0.0.1:{server.server_address[1]}/',
                           width=1280, height=860, min_size=(900, 640))
     # Keep theme and saved presets between sessions.
-    webview.start(private_mode=False, storage_path=str(Path.home() / '.espadan-ventana'))
+    webview.start(private_mode=False, storage_path=str(Path.home() / '.espadan-ventana'),
+                  icon=str(ROOT / 'espadan.ico'))
     server.shutdown()
 
 

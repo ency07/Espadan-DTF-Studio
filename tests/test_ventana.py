@@ -119,3 +119,34 @@ class SinVentanaNegra(unittest.TestCase):
             self.assertIn(name, script)
         self.assertEqual(Image.open(desktop_web.ROOT / 'espadan.ico').format, 'ICO')
         self.assertIn('pywebview', (desktop_web.ROOT / 'requirements.txt').read_text())
+
+
+class AccesosEIcono(unittest.TestCase):
+    """Both ways of opening the program show the same window, with the same icon."""
+
+    def read(self, name):
+        return (desktop_web.ROOT / name).read_text(encoding='utf-8')
+
+    def test_run_launcher_opens_the_new_window(self):
+        bat = self.read('Ejecutar Espadan.bat')
+        self.assertIn('desktop_web.py', bat)
+        self.assertIn('Instalar Espadan.bat', bat)
+        self.assertNotIn('main.py', bat)
+
+    def test_icon_has_every_windows_size(self):
+        with Image.open(desktop_web.ROOT / 'espadan.ico') as icon:
+            self.assertGreaterEqual(icon.info['sizes'], {(n, n) for n in (16, 24, 32, 48, 64, 128, 256)})
+
+    def test_window_uses_the_icon(self):
+        self.assertIn("icon=str(ROOT / 'espadan.ico')", self.read('desktop_web.py'))
+
+    def test_web_uses_the_same_icon(self):
+        page = self.read('web/index.html')
+        self.assertIn('href="icon.png"', page)
+        with Image.open(desktop_web.ROOT / 'web' / 'icon.png') as png, Image.open(desktop_web.ROOT / 'espadan.ico') as ico:
+            self.assertEqual(png.convert('RGBA').getpixel((60, 128)), ico.convert('RGBA').getpixel((60, 128)))
+
+    def test_readme_does_not_offer_the_old_program(self):
+        text = self.read('README.md')
+        self.assertNotIn('imanshirani/Espadan-DTF-Studio/releases', text)
+        self.assertNotIn('python.exe main.py', text)

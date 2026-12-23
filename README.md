@@ -27,7 +27,7 @@ See [CHANGELOG.md](CHANGELOG.md) for the complete changes **from 0.001 to 0.005*
 
 1. En GitHub: botón **Code** → **Download ZIP**, y descomprímelo.
 2. Doble clic en **Instalar Espadan.bat** (necesita internet).
-3. Abre **Espadan DTF Studio** desde el escritorio.
+3. Abre **Espadan DTF Studio** desde el escritorio (o con **Ejecutar Espadan.bat**).
 
 ## ✨ Key Features
 
@@ -85,14 +85,14 @@ OUTPUT/build/              # Final executable releases
 To run the current source with the existing project environment:
 
 ```powershell
-.\dtf_env\Scripts\python.exe main.py
+.\dtf_env\Scripts\python.exe desktop_web.py
 ```
 
 For a separate Python installation:
 
 ```powershell
 python -m pip install -r requirements.txt
-python main.py
+python desktop_web.py
 ```
 
 To run the tests or build the current executable:
@@ -104,15 +104,9 @@ To run the tests or build the current executable:
 
 The processing base passed 19 tests. The 0.005 title, About-button visibility, and GitHub/PayPal labels and URLs were checked separately.
 
-## 🚀 Download & Run (Standalone .exe)
+## 🚀 Cómo abrirlo
 
-The easiest way to use **Espadan DTF Studio** is to download the pre-compiled Windows executable. You do not need to install Python or any coding dependencies!
-
-1. Go to the [Releases](https://github.com/imanshirani/Espadan-DTF-Studio/releases) page.
-2. Download `ESPADAN-DTF-STUDIO.exe`.
-3. Double-click the file to launch the studio and start halftoning.
-
-**Version 0.005 executable:** The local build is available at `OUTPUT/build/ESPADAN-DTF-STUDIO-V0.005.exe`. When the corresponding release is published, choose its versioned executable from the Releases page. Earlier executable builds are retained separately.
+Después de instalar, usa el icono **Espadan DTF Studio** del escritorio o **Ejecutar Espadan.bat**: abren la misma ventana. No hace falta ningún `.exe`.
 
 ---
 

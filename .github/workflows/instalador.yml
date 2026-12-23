@@ -1,7 +1,7 @@
 name: Instalador en Windows
 on:
   push:
-    paths: ['instalar.ps1', 'Instalar Espadan.bat', 'requirements.txt', 'desktop_web.py', '.github/workflows/instalador.yml']
+    paths: ['instalar.ps1', 'Instalar Espadan.bat', 'Ejecutar Espadan.bat', 'espadan.ico', 'requirements.txt', 'desktop_web.py', '.github/workflows/instalador.yml']
 jobs:
   instalar:
     runs-on: windows-latest
@@ -13,3 +13,11 @@ jobs:
       - name: Probar la ventana local
         shell: cmd
         run: dtf_env\Scripts\python.exe -m unittest tests.test_ventana -v
+      - name: Abrir la ventana como la abre el usuario
+        shell: powershell
+        run: |
+          cmd /c '"Ejecutar Espadan.bat"'
+          Start-Sleep 20
+          if (Test-Path espadan-error.log) { Get-Content espadan-error.log; exit 1 }
+          if (-not (Get-Process pythonw -ErrorAction SilentlyContinue)) { Write-Host "La ventana no quedo abierta"; exit 1 }
+          Stop-Process -Name pythonw

@@ -61,5 +61,6 @@ $link.Arguments = '"' + (Join-Path $here 'desktop_web.py') + '"'
 $link.WorkingDirectory = $here
 $link.IconLocation = Join-Path $here 'espadan.ico'
 $link.Save()
+try { ie4uinit.exe -show } catch {}  # Windows keeps old icons in memory
 Write-Host 'Listo: abre "Espadan DTF Studio" desde el escritorio.'
 Write-Host 'Tambien puedes usarlo sin instalar nada: https://espadan-dtf-studio.vercel.app'

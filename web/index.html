@@ -9,13 +9,15 @@
   let saved; try { saved = localStorage.getItem('tema'); } catch {}
   document.documentElement.dataset.theme = saved || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
 </script>
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=Instrument+Sans:wght@400;600&family=Space+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body data-tool="preparar" data-mode="easy" data-tab="basic">
 <header>
   <div class="bar">
-    <div class="brand"><span class="logo" aria-hidden="true">E</span>
+    <div class="brand"><img class="logo" src="icon.png" alt="">
       <div><h1>Espadan DTF Studio</h1><p id="status" role="status">Cargando el motor… la primera vez tarda un poco.</p></div></div>
     <nav class="tools-nav" aria-label="Herramientas del estudio">
       <button type="button" data-go="preparar" aria-pressed="true">Preparar arte</button>

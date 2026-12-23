@@ -1,5 +1,11 @@
 # Changelog — Espadan DTF Studio Pro Edition
 
+## Un solo programa y un icono propio
+
+- "Ejecutar Espadan.bat" abre la misma ventana que el icono del escritorio (antes abría la pantalla vieja) y llama al instalador si falta algo.
+- Icono nuevo en el escritorio, la ventana, la barra de tareas y la web.
+- README: se quitó la descarga del .exe del proyecto original.
+
 ## Contorno
 
 - Paso 5: borde de color alrededor del diseño, de 1 a 8 mm, con esquinas redondas. Va incluido en el ancho.
