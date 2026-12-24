@@ -236,6 +236,10 @@
         <button id="tiff" disabled>Descargar en TIFF</button>
         <button id="to-sheet" disabled>Enviar a la hoja de film</button>
       </div>
+      <div class="row undo">
+        <button type="button" id="undo" disabled title="Ctrl + Z">↶ Deshacer</button>
+        <button type="button" id="redo" disabled title="Ctrl + Y">↷ Rehacer</button>
+      </div>
       <button type="button" id="restore-all">Restablecer ajustes</button>
       <button type="button" id="strip" disabled>Descargar tira de prueba</button>
       <p class="hint">Imprímela una vez en tu maquila para saber qué tamaños de punto, raya y letra salen bien.</p>
@@ -276,10 +280,16 @@
       <label>Precio por metro (COP)<input id="price" type="number" value="10000" min="0"></label>
       <label>Margen de ganancia (%)<input id="margin" type="number" value="50" min="0"></label>
     </div>
+    <h3>Lo demás que cuesta cada prenda</h3>
+    <div class="grid">
+      <label>Camiseta (COP)<input id="cost-shirt" type="number" value="0" min="0" step="500"></label>
+      <label>Estampado / plancha (COP)<input id="cost-print" type="number" value="0" min="0" step="500"></label>
+      <label>Empaque y otros (COP)<input id="cost-other" type="number" value="0" min="0" step="500"></label>
+    </div>
     <label class="check"><input id="mirror" type="checkbox"> Exportar en espejo (solo si la maquila lo pide)</label>
     <div id="summary" aria-live="polite"></div>
     <div id="pages" class="pages-view"></div>
-    <div class="actions"><button id="sheets" class="primary" disabled>Descargar hojas</button></div>
+    <div class="actions"><button id="sheets" class="primary" disabled>Descargar hojas</button><button type="button" id="sheet-clear" disabled>Vaciar la hoja</button></div>
   </section>
 </main>
 <script type="module" src="app.js"></script>

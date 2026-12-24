@@ -181,12 +181,15 @@ def _rows(sizes, sheet_width_mm, gap_mm, max_length_mm):
     return [{'length': s['length'], 'items': s['items']} for s in sheets]
 
 
-def costs(sheets, sizes, price_per_meter, margin_percent):
-    """Film cost by used length, shared between designs by area."""
+def costs(sheets, sizes, price_per_meter, margin_percent, extra=0):
+    """Film cost by used length, shared between designs by area.
+
+    extra is what each piece costs besides film (shirt, pressing, bag); the margin covers it too.
+    """
     total = sum(sheet['length'] for sheet in sheets) / 1000 * price_per_meter
     area = sum(w * h for w, h in sizes)
     each = [total * (w * h) / area for w, h in sizes]
-    return total, each, [value * (1 + margin_percent / 100) for value in each]
+    return total, each, [(value + extra) * (1 + margin_percent / 100) for value in each]
 
 
 def px(mm):

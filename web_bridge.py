@@ -376,20 +376,20 @@ def _plan(items, film_cm, length_cm, gap_mm):
     return keys, sizes, sheet.pack(sizes, film_cm * 10, gap_mm, length_cm * 10)
 
 
-def quote(items, film_cm, length_cm, gap_mm, price, margin):
+def quote(items, film_cm, length_cm, gap_mm, price, margin, extra=0):
     _, sizes, sheets = _plan(items, film_cm, length_cm, gap_mm)
-    total, each, sale = sheet.costs(sheets, sizes, price, margin)
+    total, each, sale = sheet.costs(sheets, sizes, price, margin, extra)
     rows, index = [], 0
     for item in items:
         if int(item['copies']) > 0:
             rows.append({'name': item['name'], 'width_cm': float(item['width_cm']),
-                         'cost': each[index], 'sale': sale[index]})
+                         'cost': each[index], 'unit': each[index] + extra, 'sale': sale[index]})
             index += int(item['copies'])
     pages = [{'length_cm': page['length'] / 10,
               'used': min(100, 100 * sum(w * h for _, _, _, w, h, _ in page['items']) / (film_cm * 10 * page['length']))}
              for page in sheets]
     return {'sheets': len(sheets), 'meters': sum(s['length'] for s in sheets) / 1000,
-            'total': total, 'rows': rows, 'pages': pages}
+            'total': total, 'order': total + extra * len(sizes), 'rows': rows, 'pages': pages}
 
 
 class _Pictures:

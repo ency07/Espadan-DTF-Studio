@@ -1,5 +1,7 @@
 import { createEditor } from './editor.js';
 import * as textures from './textures.js';
+import * as project from './project.js';
+import { createHistory } from './history.js';
 import { FABRIC_KEYS, clean, toFile, fromFile } from './presets.js';
 
 const $ = id => document.getElementById(id);
@@ -17,6 +19,8 @@ let zones = [];  // the parts of the art with their own screen
 let inkSwaps = [];  // colors chosen instead of the art's own inks, by position
 let inkTimer = 0;
 let editing = false;
+const past = createHistory();
+let restoring = true, artSaved = null, historyTimer = 0, stepped = '';
 let active = null, initial = null, cutPercent = 0;
 
 // Browser storage can be blocked; the app works without it.
@@ -83,11 +87,14 @@ async function start() {
   if (first) apply(first.id, first.set);
   drawPresets();
   await sync();
+  let recovered = false;
+  try { recovered = await restoreWork(); }
+  catch { status('No pude recuperar todo tu trabajo anterior. Abre tu arte de nuevo.', 'error'); }
   $('strip').disabled = false;
   $('art').disabled = $('designs').disabled = $('load').disabled = $('mask').disabled = false;
   summaries();
   status(broken ? `El preajuste "${broken}" está dañado y no se cargó. Bórralo en "Mis preajustes".`
-    : 'Listo. Abre un arte para empezar.', broken ? 'error' : '');
+    : recovered ? 'Listo. Recuperé tu trabajo anterior.' : 'Listo. Abre un arte para empezar.', broken ? 'error' : '');
 }
 
 function drawStyles(images = {}) {
@@ -329,6 +336,9 @@ function buttons() {
   $('cut-done').disabled = busy > 0;
   $('sheets').disabled = !designs.length || busy > 0;
   $('to-sheet').disabled = !art || busy > 0;
+  $('sheet-clear').disabled = !designs.length || busy > 0;
+  $('undo').disabled = !past.canUndo || busy > 0;
+  $('redo').disabled = !past.canRedo || busy > 0;
 }
 
 function options() {
@@ -378,6 +388,7 @@ function preview() {
   quality();
   summaries();
   if (!spec) return;
+  remember();
   const mine = ++version;
   clearTimeout(timer);
   timer = setTimeout(() => run(art ? 'Preparando la vista previa…' : 'Aplicando…', async () => {
@@ -392,10 +403,13 @@ function preview() {
   }), 300);
 }
 
-$('art').onchange = async () => {
+$('art').onchange = () => {
   const file = $('art').files[0];
-  if (!file) return;
   $('art').value = '';
+  if (file) openArt(file);
+};
+
+async function openArt(file) {
   await run('Abriendo el arte…', async () => {
     // Open first: if the file is damaged, the previous art and its cut stay as they were.
     let opened;
@@ -409,6 +423,8 @@ $('art').onchange = async () => {
     cutPercent = 0;
     $('alert').hidden = true;
     art = opened;
+    past.clear();
+    if (!restoring) { artSaved = { name: file.name, file, zones: [] }; keepArt(); }
     art.name = file.name.replace(/\.[^.]+$/, '');
     $('file-info').textContent = `${file.name} · ${art.width} × ${art.height} px`;
     if (originalUrl) URL.revokeObjectURL(originalUrl);
@@ -418,7 +434,7 @@ $('art').onchange = async () => {
   preview();
   drawSamples();
   drawFinishSamples(); drawWearSamples(); drawInks();
-};
+}
 for (const id of ['fabric', 'color']) $(id).onchange = () => {
   for (const key of FABRIC_KEYS) delete advanced[key];
   if (spec) { drawStyles(samples); drawFinishes(); drawWears(); }
@@ -454,6 +470,7 @@ $('mask').onchange = async () => {
   if (!file) return;
   await run('Cargando tu forma…', async () => {
     await call('set_mask', [], await file.arrayBuffer());
+    keep('forma', file);
     advanced.shape_name = 'custom';
   });
   preview();
@@ -524,6 +541,8 @@ $('zone-use').onclick = async () => {
     await commitCut();
     await call('add_zone', [zone.width, zone.height], zone.mask.slice().buffer);
     zones.push({ shape: 'line', size: 'medio', picture: zonePicture(zone) });
+    if (artSaved) { artSaved.zones.push({ width: zone.width, height: zone.height, mask: zone.mask.slice(), picture: zones.at(-1).picture }); keepArt(); }
+    past.clear();
     drawZones();
     summaries();
   });
@@ -567,7 +586,7 @@ function drawZones() {
     remove.type = 'button';
     remove.textContent = 'Quitar';
     remove.onclick = async () => {
-      await run('Quitando la zona…', async () => { await call('remove_zone', [index]); zones.splice(index, 1); drawZones(); });
+      await run('Quitando la zona…', async () => { await call('remove_zone', [index]); zones.splice(index, 1); artSaved?.zones.splice(index, 1); keepArt(); past.clear(); drawZones(); });
       preview();
     };
     item.append(picture, choice('shape', ZONE_SHAPES, 'Trama'), choice('size', ZONE_SIZES, 'Tamaño'), remove);
@@ -579,6 +598,7 @@ async function commitCut() {
   const cut = editor.loaded && editor.commit();
   leaveEditor();
   if (!cut) return false;
+  if (artSaved) { artSaved.cut = { width: cut.width, height: cut.height, mask: cut.mask.slice(), percent: cut.percent }; keepArt(); }
   await call('set_cut', [cut.width, cut.height], cut.mask.buffer);
   cutPercent = cut.percent;
   summaries();
@@ -684,12 +704,13 @@ function drawList() {
       const label = document.createElement('label');
       const input = Object.assign(document.createElement('input'),
         { type: 'number', min: 1, step: key === 'copies' ? 1 : 'any', value: design[key] });
-      input.onchange = () => { design[key] = Math.max(1, Number(input.value) || 1); input.value = design[key]; warn(); countCopies(); drawSheets(); };
+      input.onchange = () => { design[key] = Math.max(1, Number(input.value) || 1); input.value = design[key]; warn(); countCopies(); keepSheet(); drawSheets(); };
       label.append(text, input); row.append(label);
     }
     const remove = Object.assign(document.createElement('button'), { textContent: 'Quitar', type: 'button' });
     remove.onclick = () => {
       designs.splice(index, 1); drawList(); buttons();
+      keepSheet(); keep('diseno:' + design.key, null);
       run('Quitando…', () => call('remove_design', [design.key])).then(drawSheets);
     };
     const note = Object.assign(document.createElement('p'), { className: 'warn' });
@@ -703,6 +724,7 @@ function drawList() {
     return row;
   }));
   countCopies();
+  keepSheet();
 }
 function countCopies() {
   const copies = designs.reduce((sum, design) => sum + design.copies, 0);
@@ -718,6 +740,7 @@ $('designs').onchange = async () => {
       const key = 'd' + (++nextId);
       try {
         const { width_cm } = await call('add_design', [key], await file.arrayBuffer());
+        keep('diseno:' + key, file);
         designs.push({ key, name: file.name, width_cm, natural: width_cm, copies: 1 });
       } catch { failed.push(`"${file.name}"`); }
     }
@@ -730,6 +753,7 @@ $('to-sheet').onclick = () => reviewed('Enviando a la hoja…', async () => {
   const png = await call('render', [options(), true]);
   const key = 'd' + (++nextId), taken = designs.filter(design => design.name.startsWith(art.name)).length;
   const { width_cm } = await call('add_design', [key], await new Blob([png]).arrayBuffer());
+  keep('diseno:' + key, new Blob([png], { type: 'image/png' }));
   designs.push({ key, name: taken ? `${art.name} (${taken + 1})` : art.name, width_cm, natural: width_cm, copies: 1 });
   drawList(); drawSheets();
 });
@@ -738,13 +762,20 @@ const sheetArgs = () => [designs, Number($('film').value), Number($('length').va
 const money = value => '$' + Math.round(value).toLocaleString('es-CO');
 
 async function quote() {
-  const result = await call('quote', [...sheetArgs(), Number($('price').value), Number($('margin').value)]);
-  const lines = [`${result.sheets} hoja(s) · ${result.meters.toFixed(2)} m de film · costo ${money(result.total)}`,
-    ...result.rows.map(r => `${r.name} (${r.width_cm} cm): film ${money(r.cost)} c/u · precio sugerido ${money(r.sale)}`),
-    'El precio sugerido solo suma el film y tu margen: no incluye camiseta ni estampado.'];
+  const result = await call('quote', [...sheetArgs(), Number($('price').value), Number($('margin').value), extraCost()]);
+  const extra = extraCost();
+  const lines = [`${result.sheets} hoja(s) · ${result.meters.toFixed(2)} m de film · film ${money(result.total)}`
+      + (extra ? ` · pedido completo ${money(result.order)}` : ''),
+    ...result.rows.map(r => `${r.name} (${r.width_cm} cm): film ${money(r.cost)} c/u`
+      + (extra ? ` · te cuesta ${money(r.unit)}` : '') + ` · precio sugerido ${money(r.sale)} · ganas ${money(r.sale - r.unit)}`),
+    extra ? 'El precio sugerido suma film, camiseta, estampado y empaque, más tu margen.'
+      : 'El precio sugerido solo suma el film y tu margen. Pon abajo lo que cuestan la camiseta y el estampado.'];
   $('summary').replaceChildren(...lines.map(text => Object.assign(document.createElement('p'), { textContent: text })));
   return result;
 }
+
+const SHEET_FIELDS = ['film', 'length', 'gap', 'price', 'margin', 'mirror', 'cost-shirt', 'cost-print', 'cost-other'];
+const extraCost = () => ['cost-shirt', 'cost-print', 'cost-other'].reduce((sum, id) => sum + Math.max(0, Number($(id).value) || 0), 0);
 
 // What the film will look like, redrawn a moment after any change.
 let sheetTimer = 0, sheetVersion = 0, pageUrls = [];
@@ -782,7 +813,15 @@ function drawSheets() {
     }
   }, 350);
 }
-for (const id of ['film', 'length', 'gap', 'price', 'margin', 'mirror']) $(id).onchange = drawSheets;
+for (const id of SHEET_FIELDS) $(id).onchange = () => { keepSheet(); drawSheets(); };
+
+$('sheet-clear').onclick = () => {
+  if (!confirm('¿Quitar todos los diseños de la hoja?')) return;
+  const gone = designs.splice(0);
+  drawList(); buttons(); drawSheets();
+  for (const design of gone) keep('diseno:' + design.key, null);
+  run('Vaciando la hoja…', async () => { for (const design of gone) await call('remove_design', [design.key]); });
+};
 
 $('sheets').onclick = () => run('Armando las hojas a 300 DPI… puede tardar.', async () => {
   const { sheets } = await quote();
@@ -934,7 +973,8 @@ $('edge-shape').onchange = async () => {
   if (!file) return;
   await run('Cargando tu forma…', async () => {
     await call('set_edge_shape', [], await file.arrayBuffer());
-    $('shape-name').textContent = `Usando "${file.name}". Se olvida al cerrar el programa.`;
+    keep('borde', { name: file.name, file });
+    $('shape-name').textContent = `Usando "${file.name}". Queda guardada con tu trabajo.`;
   });
   preview(); drawFinishSamples();
 };
@@ -1185,6 +1225,7 @@ $('remove-art').onclick = () => {
   version++;
   clearTimeout(timer); clearTimeout(thumbTimer); clearTimeout(finishTimer); clearTimeout(wearTimer);
   art = null; cutPercent = 0;
+  artSaved = null; keep('arte', null); past.clear();
   for (const url of [previewUrl, originalUrl, ...Object.values(samples), ...Object.values(finishImages), ...Object.values(wearImages)]) if (url) URL.revokeObjectURL(url);
   previewUrl = originalUrl = null; samples = {}; finishImages = {}; wearImages = {};
   $('preview').removeAttribute('src'); $('preview').hidden = true;
@@ -1198,3 +1239,99 @@ $('remove-art').onclick = () => {
   drawStyles(); drawFinishes(); buttons(); openStep('1'); summaries();
   status('Arte quitado. Abre otro cuando quieras.');
 };
+
+// --- Keeping the work between sessions ---
+let saveFailed = false;
+function keep(name, value) {
+  return (value === null ? project.drop(name) : project.put(name, value)).catch(() => {
+    if (!saveFailed) status('No se pudo guardar tu trabajo en este equipo: al cerrar se perderá.', 'error');
+    saveFailed = true;
+  });
+}
+const keepArt = () => { if (artSaved && !restoring) keep('arte', artSaved); };
+function keepSheet() {
+  if (restoring) return;
+  const fields = Object.fromEntries(SHEET_FIELDS.map(id => [id, $(id).type === 'checkbox' ? $(id).checked : $(id).value]));
+  keep('hoja', { designs: designs.map(design => ({ ...design })), fields, nextId });
+}
+
+// The choices for this art: what undo steps through, and what is there next time.
+const choices = () => ({ set: snapshot(), width: $('width').value, inks: [...inkSwaps],
+  zones: zones.map(({ shape, size }) => ({ shape, size })) });
+function remember() {
+  if (restoring || !spec) return;
+  clearTimeout(historyTimer);
+  historyTimer = setTimeout(() => {
+    const now = choices();
+    // Stepping back must not count as a new change, or there would be nothing to redo.
+    if (art && JSON.stringify(now) !== stepped) { stepped = ''; past.record(now); }
+    keep('ajustes', now);
+    buttons();
+  }, 250);
+}
+function choose(state) {
+  setControls(state.set);
+  $('width').value = state.width;
+  inkSwaps = [...state.inks];
+  state.zones.forEach((zone, i) => { if (zones[i]) Object.assign(zones[i], zone); });
+  drawZones();
+  $('color-row').hidden = $('fabric').value !== 'Camiseta de color';
+  drawInks();
+}
+function step(state) {
+  if (!state) return;
+  clearTimeout(historyTimer);
+  choose(state);
+  stepped = JSON.stringify(choices());
+  keep('ajustes', state);
+  preview(); drawSamples(); drawFinishSamples(); drawWearSamples(); buttons(); summaries();
+}
+$('undo').onclick = () => step(past.undo());
+$('redo').onclick = () => step(past.redo());
+addEventListener('keydown', event => {
+  if (!(event.ctrlKey || event.metaKey) || editing || event.target.matches('input[type=text], input[type=number], textarea')) return;
+  const key = event.key.toLowerCase();
+  if (key === 'z' && !event.shiftKey) { event.preventDefault(); if (!$('undo').disabled) $('undo').click(); }
+  else if (key === 'y' || (key === 'z' && event.shiftKey)) { event.preventDefault(); if (!$('redo').disabled) $('redo').click(); }
+});
+
+async function restoreWork() {
+  const [saved, set, sheetSaved, shape, edge] = await Promise.all(
+    ['arte', 'ajustes', 'hoja', 'forma', 'borde'].map(name => project.get(name))).catch(() => []);
+  try {
+    if (shape) await call('set_mask', [], await shape.arrayBuffer());
+    if (edge) { await call('set_edge_shape', [], await edge.file.arrayBuffer()); $('shape-name').textContent = `Usando "${edge.name}".`; }
+    if (sheetSaved) {
+      for (const [id, value] of Object.entries(sheetSaved.fields)) $(id)[$(id).type === 'checkbox' ? 'checked' : 'value'] = value;
+      nextId = Math.max(nextId, sheetSaved.nextId);
+      for (const design of sheetSaved.designs) {
+        const blob = await project.get('diseno:' + design.key);
+        if (!blob) continue;
+        await call('add_design', [design.key], await blob.arrayBuffer());
+        designs.push(design);
+      }
+      drawList(); drawSheets();
+    }
+    if (saved) {
+      await openArt(saved.file);
+      if (art) {
+        artSaved = saved;
+        if (saved.cut) {
+          editor.load(await call('editor_pixels'));
+          editor.restore(saved.cut.mask);
+          await call('set_cut', [saved.cut.width, saved.cut.height], saved.cut.mask.slice().buffer);
+          cutPercent = saved.cut.percent;
+          $('cut-info').textContent = `Recorte recuperado: se quitó el ${cutPercent.toFixed(0)}% de la imagen.`;
+        }
+        for (const zone of saved.zones) {
+          await call('add_zone', [zone.width, zone.height], zone.mask.slice().buffer);
+          zones.push({ shape: 'line', size: 'medio', picture: zone.picture });
+        }
+      }
+    }
+    // Without a saved art the default preset rules, not the last choices.
+    if (art && set) { try { choose(set); } catch { /* a saved choice that no longer exists */ } }
+  } finally { restoring = false; }
+  if (art) { preview(); drawSamples(); drawFinishSamples(); drawWearSamples(); summaries(); }
+  return Boolean(art || designs.length);
+}

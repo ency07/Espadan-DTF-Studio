@@ -1,5 +1,12 @@
 # Changelog — Espadan DTF Studio Pro Edition
 
+## Guardar trabajo, costo completo y deshacer
+
+- El trabajo se guarda solo: al volver a abrir siguen el arte, el recorte, las zonas, los ajustes, la hoja y los precios.
+- Costo completo: camiseta, estampado y empaque se suman al film; muestra cuánto cuesta, precio sugerido y ganancia.
+- Deshacer y rehacer los ajustes (botones o Ctrl+Z / Ctrl+Y).
+- "Vaciar la hoja" quita todos los diseños de una vez.
+
 ## Hoja de film
 
 - Se ve cómo queda cada hoja antes de descargarla, con su largo y cuánto se aprovecha.

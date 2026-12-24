@@ -151,6 +151,11 @@ export function createEditor() {
       history.clear(); zoom = 1; dirty = false;
     },
     unload() { art = flags = image = null; },
+    /** Brings back a cut saved before, over the same art. */
+    restore(mask) {
+      for (let i = 0; i < flags.length; i++) flags[i] = mask[i] ? CUT : 0;
+      history.clear(); dirty = false;
+    },
     show() { canvas.hidden = false; fit(); paint(); },
     hide() { canvas.hidden = true; },
     /** Removes the plain colour around the art. False when the art has none. */
