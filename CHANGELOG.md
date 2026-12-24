@@ -1,5 +1,10 @@
 # Changelog — Espadan DTF Studio Pro Edition
 
+## Grano natural
+
+- Trama nueva de puntos al azar, sin cuadrícula ni patrón repetido, para pieles y degradados. También en las zonas.
+- El mismo arte con los mismos ajustes da siempre el mismo archivo.
+
 ## Tramas nuevas
 
 - Seis tramas más: líneas de grabado que engordan con la luz del arte, líneas cruzadas, círculos, ladrillo, estrellas y cruz latina.

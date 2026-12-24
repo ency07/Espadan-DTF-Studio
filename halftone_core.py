@@ -6,11 +6,15 @@ import contour
 import edges
 import wear
 from PIL import Image, ImageOps, ImageFilter
-from halftone_library import PatternLibrary, SHAPES, UPRIGHT
+from halftone_library import PatternLibrary, SHAPES, UPRIGHT, grain_field
 
 
 def shape_screen(name, x, y, width, height, angle, cell):
     """The 0-1 screen of a shape over a strip of the art."""
+    if name == 'grain':
+        top = int(y[0, 0])
+        field = grain_field(width, height, max(1.5, cell / 3))[top:top + y.shape[0]]
+        return np.clip(field.astype(np.float32) / 255, .002, .998)
     if name == 'rings':
         x, y = x - (width - 1) / 2, y - (height - 1) / 2
     theta = np.radians(0 if name in UPRIGHT else angle)

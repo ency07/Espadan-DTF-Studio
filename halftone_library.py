@@ -1,6 +1,28 @@
 from functools import lru_cache
 
 import numpy as np
+from PIL import Image
+
+
+@lru_cache(maxsize=2)
+def grain_field(width, height, size):
+    """A 0-255 screen of scattered grains about `size` pixels wide: no grid, no repeats.
+
+    Noise with its slow variations taken out spreads evenly instead of clumping. The seed is
+    fixed, so the same art always gives the same file.
+    """
+    cols, rows = max(1, round(width / size)), max(1, round(height / size))
+    noise = np.random.RandomState(7).rand(rows, cols).astype(np.float32)
+    around = sum(np.roll(noise, (i, j), (0, 1)) for i in (-1, 0, 1) for j in (-1, 0, 1)) / 9
+    detail = (noise - around).ravel()
+    order = np.argsort(detail, kind='stable')
+    levels = np.empty(detail.size, dtype=np.uint8)
+    levels[order] = np.arange(detail.size, dtype=np.int64) * 256 // detail.size
+    field = np.asarray(Image.fromarray(levels.reshape(rows, cols)).resize((width, height), Image.Resampling.BICUBIC))
+    # Enlarging squeezes the levels toward the middle; spread them evenly again.
+    count = np.bincount(field.ravel(), minlength=256)
+    table = np.rint((np.cumsum(count) - count / 2) / field.size * 255).astype(np.uint8)
+    return table[field]
 
 def _cell(value):
     """Where a point falls inside its cell, from -1 to 1."""
@@ -105,5 +127,5 @@ def _quantiles(name):
 
 # Every shape the engine knows, and those that are never turned.
 SHAPES = ('dot', 'line', 'square', 'cross', 'diamond', 'euclidean', 'ellipse', 'wave',
-          'swell', 'crosshatch', 'rings', 'brick', 'star', 'latin')
-UPRIGHT = ('latin', 'star', 'rings')
+          'swell', 'crosshatch', 'rings', 'brick', 'star', 'latin', 'grain')
+UPRIGHT = ('latin', 'star', 'rings', 'grain')

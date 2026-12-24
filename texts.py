@@ -32,7 +32,7 @@ SHAPES = [('dot', 'Puntos'), ('line', 'Líneas rectas'), ('wave', 'Líneas ondul
           ('square', 'Cuadros'), ('cross', 'Cruces'), ('ellipse', 'Elipses'),
           ('euclidean', 'Euclidiana (puntos que se juntan)'),
           ('swell', 'Grabado: líneas que engordan'), ('crosshatch', 'Líneas cruzadas'), ('rings', 'Círculos'),
-          ('brick', 'Ladrillo'), ('star', 'Estrellas'), ('latin', 'Cruz latina'), ('custom', 'Mi propia forma')]
+          ('brick', 'Ladrillo'), ('star', 'Estrellas'), ('latin', 'Cruz latina'), ('grain', 'Grano natural'), ('custom', 'Mi propia forma')]
 DITHERS = [(None, 'No, usar la forma elegida'), ('floyd-steinberg', 'Grano irregular'), ('bayer', 'Grano en cuadrícula')]
 TARGETS = [('all', 'Todo el diseño'), ('black', 'Solo lo negro'), ('white', 'Solo lo blanco'),
            ('both', 'Lo negro y lo blanco')]
@@ -162,4 +162,4 @@ def summary(c):
 ZONE_SUMMARY = {'solid': 'color lleno, sin trama', 'dot': 'trama de puntos', 'line': 'trama de líneas',
                 'square': 'trama de cuadros', 'diamond': 'trama de rombos',
                 'swell': 'líneas de grabado', 'crosshatch': 'líneas cruzadas', 'rings': 'círculos',
-                'brick': 'ladrillo', 'star': 'estrellas', 'latin': 'cruces latinas'}
+                'brick': 'ladrillo', 'star': 'estrellas', 'latin': 'cruces latinas', 'grain': 'grano natural'}

@@ -538,7 +538,7 @@ function zonePicture({ width, height, mask }) {
 
 const ZONE_SHAPES = [['line', 'Líneas'], ['dot', 'Puntos'], ['diamond', 'Rombos'], ['square', 'Cuadros'],
   ['swell', 'Grabado'], ['crosshatch', 'Cruzadas'], ['rings', 'Círculos'], ['brick', 'Ladrillo'],
-  ['star', 'Estrellas'], ['latin', 'Cruz latina'], ['solid', 'Lleno']];
+  ['star', 'Estrellas'], ['latin', 'Cruz latina'], ['grain', 'Grano'], ['solid', 'Lleno']];
 const ZONE_SIZES = [['grueso', 'Grueso'], ['medio', 'Medio'], ['fino', 'Fino']];
 
 function drawZones() {

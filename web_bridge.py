@@ -23,7 +23,7 @@ _state = {'source': None, 'designs': {}, 'mask': None, 'texture': None, 'zones':
 
 # The screen of each marked zone: angle per shape, lines per inch per size.
 ZONE_ANGLES = {'solid': 0, 'dot': 22, 'line': 45, 'square': 45, 'diamond': 45,
-               'swell': 45, 'crosshatch': 45, 'rings': 0, 'brick': 0, 'star': 0, 'latin': 0}
+               'swell': 45, 'crosshatch': 45, 'rings': 0, 'brick': 0, 'star': 0, 'latin': 0, 'grain': 0}
 ZONE_SIZES = {'grueso': 15, 'medio': 25, 'fino': 35}
 ZONE_LIMIT = 6
 
