@@ -327,7 +327,8 @@ function buttons() {
   $('remove-bg').disabled = !art || busy > 0;
   $('zone-pick').disabled = !art || busy > 0;
   $('cut-done').disabled = busy > 0;
-  $('quote').disabled = $('sheets').disabled = !designs.length || busy > 0;
+  $('sheets').disabled = !designs.length || busy > 0;
+  $('to-sheet').disabled = !art || busy > 0;
 }
 
 function options() {
@@ -683,11 +684,14 @@ function drawList() {
       const label = document.createElement('label');
       const input = Object.assign(document.createElement('input'),
         { type: 'number', min: 1, step: key === 'copies' ? 1 : 'any', value: design[key] });
-      input.onchange = () => { design[key] = Math.max(1, Number(input.value) || 1); input.value = design[key]; warn(); };
+      input.onchange = () => { design[key] = Math.max(1, Number(input.value) || 1); input.value = design[key]; warn(); countCopies(); drawSheets(); };
       label.append(text, input); row.append(label);
     }
     const remove = Object.assign(document.createElement('button'), { textContent: 'Quitar', type: 'button' });
-    remove.onclick = () => { designs.splice(index, 1); drawList(); buttons(); };
+    remove.onclick = () => {
+      designs.splice(index, 1); drawList(); buttons();
+      run('Quitando…', () => call('remove_design', [design.key])).then(drawSheets);
+    };
     const note = Object.assign(document.createElement('p'), { className: 'warn' });
     const warn = () => {
       note.hidden = Math.abs(design.width_cm / design.natural - 1) <= .01;
@@ -698,6 +702,11 @@ function drawList() {
     row.append(remove, note);
     return row;
   }));
+  countCopies();
+}
+function countCopies() {
+  const copies = designs.reduce((sum, design) => sum + design.copies, 0);
+  document.querySelector('[data-go="hoja"]').textContent = copies ? `Hoja y costos (${copies})` : 'Hoja y costos';
 }
 
 $('designs').onchange = async () => {
@@ -714,8 +723,16 @@ $('designs').onchange = async () => {
     }
     if (failed.length) throw new Error(`No se agregó ${failed.join(', ')}: está dañado o vacío.`);
   });
-  drawList(); buttons();
+  drawList(); buttons(); drawSheets();
 };
+
+$('to-sheet').onclick = () => reviewed('Enviando a la hoja…', async () => {
+  const png = await call('render', [options(), true]);
+  const key = 'd' + (++nextId), taken = designs.filter(design => design.name.startsWith(art.name)).length;
+  const { width_cm } = await call('add_design', [key], await new Blob([png]).arrayBuffer());
+  designs.push({ key, name: taken ? `${art.name} (${taken + 1})` : art.name, width_cm, natural: width_cm, copies: 1 });
+  drawList(); drawSheets();
+});
 
 const sheetArgs = () => [designs, Number($('film').value), Number($('length').value), Number($('gap').value)];
 const money = value => '$' + Math.round(value).toLocaleString('es-CO');
@@ -729,7 +746,44 @@ async function quote() {
   return result;
 }
 
-$('quote').onclick = () => run('Calculando…', quote);
+// What the film will look like, redrawn a moment after any change.
+let sheetTimer = 0, sheetVersion = 0, pageUrls = [];
+function clearSheets() {
+  pageUrls.forEach(url => URL.revokeObjectURL(url));
+  pageUrls = [];
+  $('pages').replaceChildren();
+}
+function drawSheets() {
+  const mine = ++sheetVersion;
+  clearTimeout(sheetTimer);
+  if (!designs.length) { clearSheets(); $('summary').replaceChildren(); return; }
+  sheetTimer = setTimeout(async () => {
+    try {
+      const result = await quote();
+      const figures = [];
+      const urls = [];
+      for (const [index, page] of result.pages.entries()) {
+        const png = await call('sheet_preview', [...sheetArgs(), index, $('mirror').checked]);
+        if (mine !== sheetVersion) return urls.forEach(url => URL.revokeObjectURL(url));
+        urls.push(URL.createObjectURL(new Blob([png], { type: 'image/png' })));
+        const figure = document.createElement('figure');
+        figure.append(Object.assign(document.createElement('img'), { src: urls[index], alt: `Hoja ${index + 1}` }),
+          Object.assign(document.createElement('figcaption'), { textContent:
+            `Hoja ${index + 1}: ${$('film').value} × ${page.length_cm.toFixed(1)} cm · ${Math.round(page.used)}% aprovechado` }));
+        figures.push(figure);
+      }
+      clearSheets();
+      pageUrls = urls;
+      $('pages').append(...figures);
+    } catch (error) {
+      if (mine !== sheetVersion) return;
+      clearSheets();
+      $('summary').replaceChildren(Object.assign(document.createElement('p'), { className: 'warn', textContent: error.message }));
+    }
+  }, 350);
+}
+for (const id of ['film', 'length', 'gap', 'price', 'margin', 'mirror']) $(id).onchange = drawSheets;
+
 $('sheets').onclick = () => run('Armando las hojas a 300 DPI… puede tardar.', async () => {
   const { sheets } = await quote();
   for (let i = 0; i < sheets; i++) {

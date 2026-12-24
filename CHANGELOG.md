@@ -1,5 +1,12 @@
 # Changelog — Espadan DTF Studio Pro Edition
 
+## Hoja de film
+
+- Se ve cómo queda cada hoja antes de descargarla, con su largo y cuánto se aprovecha.
+- Acomodo nuevo que gasta menos film (sobre todo con pocos diseños).
+- "Enviar a la hoja de film" desde el arte que estás preparando.
+- La hoja y los costos se actualizan solos al cambiar copias, anchos o medidas.
+
 ## Pocas tintas, duotono y bordes nuevos
 
 - Paso 4: "Cuántos colores" permite dejar el arte en 2 a 8 tintas planas (cada una se puede cambiar por otro color) o en dos colores (duotono).

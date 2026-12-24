@@ -234,6 +234,7 @@
       <div class="export">
         <button id="print" class="primary" disabled>Descargar para imprimir (PNG)</button>
         <button id="tiff" disabled>Descargar en TIFF</button>
+        <button id="to-sheet" disabled>Enviar a la hoja de film</button>
       </div>
       <button type="button" id="restore-all">Restablecer ajustes</button>
       <button type="button" id="strip" disabled>Descargar tira de prueba</button>
@@ -276,8 +277,9 @@
       <label>Margen de ganancia (%)<input id="margin" type="number" value="50" min="0"></label>
     </div>
     <label class="check"><input id="mirror" type="checkbox"> Exportar en espejo (solo si la maquila lo pide)</label>
-    <div class="actions"><button id="quote" disabled>Calcular</button><button id="sheets" disabled>Descargar hojas</button></div>
-    <div id="summary"></div>
+    <div id="summary" aria-live="polite"></div>
+    <div id="pages" class="pages-view"></div>
+    <div class="actions"><button id="sheets" class="primary" disabled>Descargar hojas</button></div>
   </section>
 </main>
 <script type="module" src="app.js"></script>

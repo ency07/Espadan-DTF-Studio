@@ -344,24 +344,36 @@ def vector(options, shape):
     return _png(result), [list(entry) for entry in vector_prep.palette(clean)]
 
 
+THUMB_SIDE = 700  # enough to look at the sheet on screen
+PREVIEW_WIDTH = 700
+
+
 def add_design(key, data):
+    """Keep the design compressed: a dozen full-size ones would not fit in a phone's memory."""
     source = _load(data)
     art = sheet.trim(source)
-    _state['designs'][key] = art
+    thumb = art.copy()
+    thumb.thumbnail((THUMB_SIDE, THUMB_SIDE))
+    _state['designs'][key] = {'png': _png(art), 'size': art.size, 'thumb': thumb}
     return {'width': art.width, 'height': art.height, 'width_cm': sheet.natural_width_cm(source, art)}
 
 
+def remove_design(key):
+    _state['designs'].pop(key, None)
+    return True
+
+
 def _plan(items, film_cm, length_cm, gap_mm):
-    images, sizes = [], []
+    keys, sizes = [], []
     for item in items:
-        art = _state['designs'][item['key']]
-        width = float(item['width_cm']) * 10
+        width, height = _state['designs'][item['key']]['size']
+        wide = float(item['width_cm']) * 10
         for _ in range(int(item['copies'])):
-            images.append(art)
-            sizes.append((width, width * art.height / art.width))
+            keys.append(item['key'])
+            sizes.append((wide, wide * height / width))
     if not sizes:
         raise ValueError('Agrega al menos un diseño.')
-    return images, sizes, sheet.pack(sizes, film_cm * 10, gap_mm, length_cm * 10)
+    return keys, sizes, sheet.pack(sizes, film_cm * 10, gap_mm, length_cm * 10)
 
 
 def quote(items, film_cm, length_cm, gap_mm, price, margin):
@@ -373,10 +385,34 @@ def quote(items, film_cm, length_cm, gap_mm, price, margin):
             rows.append({'name': item['name'], 'width_cm': float(item['width_cm']),
                          'cost': each[index], 'sale': sale[index]})
             index += int(item['copies'])
+    pages = [{'length_cm': page['length'] / 10,
+              'used': min(100, 100 * sum(w * h for _, _, _, w, h, _ in page['items']) / (film_cm * 10 * page['length']))}
+             for page in sheets]
     return {'sheets': len(sheets), 'meters': sum(s['length'] for s in sheets) / 1000,
-            'total': total, 'rows': rows}
+            'total': total, 'rows': rows, 'pages': pages}
+
+
+class _Pictures:
+    """The image for each placed copy, opened only while it is needed."""
+
+    def __init__(self, keys):
+        self.keys, self.last = keys, (None, None)
+
+    def __getitem__(self, index):
+        key = self.keys[index]
+        if key != self.last[0]:
+            self.last = (key, Image.open(io.BytesIO(_state['designs'][key]['png'])).convert('RGBA'))
+        return self.last[1]
 
 
 def sheet_png(items, film_cm, length_cm, gap_mm, number, mirror):
-    images, _, sheets = _plan(items, film_cm, length_cm, gap_mm)
-    return _png(sheet.render(sheets[number], images, film_cm * 10, mirror), sheet.DPI)
+    keys, _, sheets = _plan(items, film_cm, length_cm, gap_mm)
+    return _png(sheet.render(sheets[number], _Pictures(keys), film_cm * 10, mirror), sheet.DPI)
+
+
+def sheet_preview(items, film_cm, length_cm, gap_mm, number, mirror):
+    """The same sheet, small."""
+    keys, _, sheets = _plan(items, film_cm, length_cm, gap_mm)
+    dpi = PREVIEW_WIDTH / (film_cm / 2.54)
+    thumbs = [_state['designs'][key]['thumb'] for key in keys]
+    return _png(sheet.render(sheets[number], thumbs, film_cm * 10, mirror, dpi))
