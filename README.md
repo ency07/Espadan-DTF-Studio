@@ -23,7 +23,7 @@ See [CHANGELOG.md](CHANGELOG.md) for the complete changes **from 0.001 to 0.005*
 
 **https://espadan-dtf-studio.vercel.app**: funciona en el navegador (la primera vez tarda en cargar y necesita internet). Tu imagen se procesa en tu equipo, no se sube a ningún servidor. Después de la primera vez se puede instalar y usar sin internet.
 
-**Manual corto con imágenes:** https://espadan-dtf-studio.vercel.app/manual.html (también está en el botón "¿Cómo se usa?"; el archivo es `web/manual.html`).
+**Manual corto con imágenes:** https://espadan-dtf-studio.vercel.app/manual.html (también está en el botón "Manual" de arriba; el archivo es `web/manual.html`).
 
 ## Instalar en un PC nuevo (Windows 10 u 11)
 

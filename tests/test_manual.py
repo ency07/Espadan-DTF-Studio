@@ -21,6 +21,10 @@ class Manual(unittest.TestCase):
         self.assertIn('href="manual.html"', guide)
         self.assertIn('manual.html', (desktop_web.ROOT / 'README.md').read_text(encoding='utf-8'))
 
+    def test_it_has_its_own_button_in_the_top_bar(self):
+        bar = read('index.html').split('<div class="header-end">')[1].split('id="alert"')[0]
+        self.assertRegex(bar, r'<a [^>]*href="manual.html" target="_blank"[^>]*>Manual</a>')
+
     def test_every_picture_exists_has_text_and_its_real_size(self):
         pictures = re.findall(r'<img ([^>]+)>', read('manual.html'))
         self.assertGreaterEqual(len(pictures), 8)

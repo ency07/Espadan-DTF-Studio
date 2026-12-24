@@ -5,7 +5,7 @@
 - La web se puede instalar (celular y computador) y, después de abrirla una vez, funciona sin internet.
 - En el celular: todos los botones caben, "Abrir arte" se ve al entrar, la vista previa sigue a la vista al elegir estilo y al recortar.
 - Corregido: mover una estampa en la hoja justo después de cambiar un número podía perder la posición.
-- Manual corto en español con imágenes (botón "¿Cómo se usa?" → "Ver el manual con imágenes").
+- Manual corto en español con imágenes (botón "Manual" arriba, o dentro de "¿Cómo se usa?").
 - Cada vez que se suben cambios, GitHub corre las pruebas del motor, de la pantalla y de la web en un navegador.
 
 ## Varios artes y hoja a mano

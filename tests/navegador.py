@@ -145,7 +145,7 @@ def phone(playwright, browser, url):
     opens = page.is_visible('#stage-open') and box('#stage-open')['y'] < height - 90
     check('"Abrir arte" a la vista al entrar', opens)
     cut = [name for name, right in page.eval_on_selector_all(
-        'header button', 'e => e.filter(x => x.offsetParent).map(x => [x.textContent, x.getBoundingClientRect().right])')
+        'header button, .header-end > a', 'e => e.filter(x => x.offsetParent).map(x => [x.textContent, x.getBoundingClientRect().right])')
         if right > width]
     check('todos los botones de arriba caben', not cut, f'se salen: {cut}')
     if opens:
