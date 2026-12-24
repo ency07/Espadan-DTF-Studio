@@ -2,6 +2,8 @@ import { createEditor } from './editor.js';
 import * as textures from './textures.js';
 import * as project from './project.js';
 import { createHistory } from './history.js';
+import { fileName } from './names.js';
+import { PRODUCTS, SHIRTS, draw as drawShirt } from './shirt.js';
 import { FABRIC_KEYS, clean, toFile, fromFile } from './presets.js';
 
 const $ = id => document.getElementById(id);
@@ -399,6 +401,7 @@ function preview() {
     if (mine !== version) return;
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     previewUrl = URL.createObjectURL(new Blob([png], { type: 'image/png' }));
+    drawMockup();
     if (!$('compare').checked && $('review').hidden) show(previewUrl);
   }), 300);
 }
@@ -462,6 +465,7 @@ $('width').onchange = () => {
 for (const id of ['choke', 'removed']) $(id).onchange = preview;
 $('edge').onchange = () => { preview(); drawInks(); };
 $('zoom').onchange = () => $('stage').classList.toggle('zoom', $('zoom').checked);
+$('on-shirt').onchange = $('shirt-size').onchange = () => drawMockup();
 $('compare').onchange = () => { if (art && previewUrl) show($('compare').checked ? originalUrl : previewUrl); };
 
 $('reset').onclick = () => { advanced = {}; preview(); };
@@ -502,6 +506,7 @@ function leaveEditor() {
   $('cut-bar').hidden = true;
   $('view-toggles').hidden = false;
   $('preview').hidden = !$('preview').getAttribute('src');
+  drawMockup();
 }
 
 $('edit-cut').onclick = () => run('Preparando el recorte…', async () => {
@@ -510,6 +515,8 @@ $('edit-cut').onclick = () => run('Preparando el recorte…', async () => {
   document.body.classList.add('editing');
   $('preview').hidden = true;
   $('view-toggles').hidden = true;
+  $('mockup').hidden = $('mockup-note').hidden = true;
+  $('stage').hidden = false;
   $('cut-bar').hidden = false;
   editor.show();
   $('stage').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -673,10 +680,10 @@ $('review-go').onclick = () => { const go = pendingDownload; closeReview(); if (
 $('review-close').onclick = closeReview;
 
 $('print').onclick = () => reviewed('Generando el archivo… puede tardar.', async () => {
-  download(await call('render', [options(), true]), art.name + '_imprimir.png');
+  download(await call('render', [options(), true]), named('imprimir', 'png'));
 });
 $('tiff').onclick = () => reviewed('Generando el TIFF… puede tardar.', async () => {
-  download(await call('render', [options(), true, false, true]), art.name + '_imprimir.tif', 'image/tiff');
+  download(await call('render', [options(), true, false, true]), named('imprimir', 'tif'), 'image/tiff');
 });
 $('strip').onclick = () => run('Armando la tira de prueba…', async () => {
   download(await call('test_strip'), 'tira_de_prueba_espadan.png');
@@ -684,7 +691,7 @@ $('strip').onclick = () => run('Armando la tira de prueba…', async () => {
 
 $('vector').onclick = () => withCut('Preparando para Vector Magic…', async () => {
   const [png, colors] = await call('vector', [options(), $('shape').value || null]);
-  download(png, art.name + '_vector_magic.png');
+  download(png, named('vector_magic', 'png'));
   const box = $('palette');
   box.replaceChildren(Object.assign(document.createElement('p'), { className: 'hint',
     textContent: 'En Vector Magic no agrandes la imagen. Si te pide colores, elige "custom colors" y usa estos:' }));
@@ -731,9 +738,13 @@ function countCopies() {
   document.querySelector('[data-go="hoja"]').textContent = copies ? `Hoja y costos (${copies})` : 'Hoja y costos';
 }
 
-$('designs').onchange = async () => {
+$('designs').onchange = () => {
   const files = [...$('designs').files];
   $('designs').value = '';
+  addDesigns(files);
+};
+
+async function addDesigns(files) {
   await run('Agregando diseños…', async () => {
     const failed = [];
     for (const file of files) {
@@ -747,7 +758,7 @@ $('designs').onchange = async () => {
     if (failed.length) throw new Error(`No se agregó ${failed.join(', ')}: está dañado o vacío.`);
   });
   drawList(); buttons(); drawSheets();
-};
+}
 
 $('to-sheet').onclick = () => reviewed('Enviando a la hoja…', async () => {
   const png = await call('render', [options(), true]);
@@ -1225,6 +1236,8 @@ $('remove-art').onclick = () => {
   version++;
   clearTimeout(timer); clearTimeout(thumbTimer); clearTimeout(finishTimer); clearTimeout(wearTimer);
   art = null; cutPercent = 0;
+  $('mockup').hidden = $('mockup-note').hidden = true;
+  $('stage').hidden = false;
   artSaved = null; keep('arte', null); past.clear();
   for (const url of [previewUrl, originalUrl, ...Object.values(samples), ...Object.values(finishImages), ...Object.values(wearImages)]) if (url) URL.revokeObjectURL(url);
   previewUrl = originalUrl = null; samples = {}; finishImages = {}; wearImages = {};
@@ -1335,3 +1348,46 @@ async function restoreWork() {
   if (art) { preview(); drawSamples(); drawFinishSamples(); drawWearSamples(); summaries(); }
   return Boolean(art || designs.length);
 }
+
+// --- On a shirt, sizes per product, and dropping files ---
+const named = (kind, extension) => fileName(art.name, options().width_cm, $('fabric').value, kind, extension);
+
+let mockupTurn = 0;
+function drawMockup() {
+  const on = $('on-shirt').checked && !!art && !!previewUrl && !editing;
+  $('mockup').hidden = $('mockup-note').hidden = !on;
+  $('stage').hidden = on;
+  $('shirt-size-box').hidden = !$('on-shirt').checked;
+  if (!on) return;
+  const image = new Image(), turn = ++mockupTurn;
+  image.onload = () => {
+    if (turn !== mockupTurn) return;
+    const size = $('shirt-size').value, width = options().width_cm;
+    const color = garment().startsWith('#') || garment().startsWith('rgb') ? garment() : '#d9d9d6';
+    const box = drawShirt($('mockup'), image, { color, widthCm: width, chestCm: SHIRTS[size] });
+    $('mockup-note').textContent = box.overflows ? `Con ${width} cm de ancho, el diseño se sale de una talla ${size}.`
+      : `Talla ${size} (${SHIRTS[size]} cm de pecho), estampado de ${width} cm de ancho. Es una guía, no una foto.`;
+  };
+  image.src = previewUrl;
+}
+
+$('products').replaceChildren(...PRODUCTS.map(({ name, cm }) => {
+  const button = Object.assign(document.createElement('button'), { type: 'button', textContent: `${name} ${cm}` , title: `${cm} cm de ancho` });
+  button.onclick = () => { $('width').value = cm; $('width').dispatchEvent(new Event('change')); };
+  return button;
+}));
+
+// Dropping a picture anywhere opens it; on the sheet tab it is added to the sheet.
+const dragsFiles = event => event.dataTransfer?.types.includes('Files');
+addEventListener('dragover', event => { if (dragsFiles(event)) event.preventDefault(); });
+addEventListener('drop', event => {
+  if (!dragsFiles(event)) return;
+  event.preventDefault();
+  const files = [...event.dataTransfer.files].filter(file => file.type.startsWith('image/'));
+  const onSheet = document.querySelector('[data-go="hoja"]').matches('[aria-pressed="true"], [aria-selected="true"], [aria-current]');
+  if ($('art').disabled || busy) return status('Espera a que termine y suelta el archivo otra vez.');
+  if (!files.length) return status('Ese archivo no es una imagen. Suelta un PNG o JPG.', 'error');
+  if (onSheet) return addDesigns(files);
+  if (cutPercent && !confirm('Se perderá el recorte del arte abierto. ¿Abrir el nuevo?')) return;
+  openArt(files[0]);
+});

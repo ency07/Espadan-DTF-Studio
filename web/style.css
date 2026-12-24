@@ -170,3 +170,7 @@ label input[type=text] { display:block; width:100%; margin-top:4px; min-height:4
 .pages-view figure { margin:0; width:min(320px, 100%); }
 .pages-view img { display:block; width:100%; height:auto; border:1px solid var(--line); border-radius:6px; background:repeating-conic-gradient(#444 0 25%, #555 0 50%) 0 0 / 20px 20px; }
 .pages-view figcaption { font-size:13px; margin-top:6px; }
+#mockup { display:block; margin:12px auto 0; width:min(100%, 420px); height:auto; }
+#mockup[hidden], #shirt-size-box[hidden] { display:none; }
+#products { margin-top:8px; }
+#stage[hidden] { display:none; }

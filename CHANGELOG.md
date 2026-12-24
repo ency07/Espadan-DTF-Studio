@@ -1,5 +1,12 @@
 # Changelog — Espadan DTF Studio Pro Edition
 
+## Comodidades del día a día
+
+- "Ver en camiseta": el diseño puesto sobre una camiseta del color elegido, a escala por talla.
+- Botones de medida por producto (pecho, bolsillo, espalda, manga, gorra, bolso).
+- Arrastrar una imagen encima abre el arte (o la agrega a la hoja).
+- El archivo descargado dice diseño, ancho y tela.
+
 ## Guardar trabajo, costo completo y deshacer
 
 - El trabajo se guarda solo: al volver a abrir siguen el arte, el recorte, las zonas, los ajustes, la hoja y los precios.

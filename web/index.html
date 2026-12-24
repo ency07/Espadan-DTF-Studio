@@ -168,6 +168,7 @@
     <article class="card step" data-step="6">
       <h2>6. ¿De qué tamaño?</h2>
       <label>Ancho del estampado (cm)<input id="width" type="number" min="3" max="60" value="28" inputmode="decimal"></label>
+      <div id="products" class="row" aria-label="Medidas por producto"></div>
       <p id="width-note" class="note" hidden></p>
       <p class="hint" data-help="width"></p>
       <label>Recortar la orilla<select id="choke"><option value="0">No</option><option value="1" selected>Un poco</option><option value="2">Medio</option><option value="3">Bastante</option></select></label>
@@ -178,6 +179,8 @@
   <section class="view card" aria-label="Vista previa">
     <div class="view-head"><span id="head-info">Sin arte</span><span class="mono">Sale a 300 DPI</span></div>
     <p id="quality"></p>
+    <canvas id="mockup" width="800" height="880" role="img" aria-label="El diseño puesto sobre una camiseta" hidden></canvas>
+    <p id="mockup-note" class="hint" hidden></p>
     <div id="stage"><p class="hint">Abre un arte para verlo aquí.</p><img id="preview" alt="Vista previa del estampado" hidden><canvas id="editor" hidden aria-label="Editor de recorte"></canvas></div>
 
     <div id="cut-bar" hidden>
@@ -216,6 +219,8 @@
       <label class="check"><input id="compare" type="checkbox"> Ver original</label>
       <label class="check"><input id="removed" type="checkbox"> Marcar en rojo lo que se quita</label>
       <label class="check"><input id="zoom" type="checkbox"> Ver de cerca</label>
+      <label class="check"><input id="on-shirt" type="checkbox"> Ver en camiseta</label>
+      <label id="shirt-size-box" hidden>Talla <select id="shirt-size"><option>S</option><option selected>M</option><option>L</option><option>XL</option></select></label>
     </div>
     <p class="hint">Vista rápida y aproximada. El archivo que descargas sale en alta calidad.</p>
   </section>
