@@ -11,14 +11,17 @@
 </script>
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=Instrument+Sans:wght@400;600&family=Space+Mono&display=swap" rel="stylesheet">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#032521">
+<meta name="mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="style.css">
 </head>
 <body data-tool="preparar" data-mode="easy" data-tab="basic">
 <header>
   <div class="bar">
     <div class="brand"><img class="logo" src="icon.png" alt="">
-      <div><h1>Espadan DTF Studio</h1><p id="status" role="status">Cargando el motor… la primera vez tarda un poco.</p></div></div>
+      <div><h1>Espadan DTF Studio</h1><p id="status" role="status">Cargando el motor… la primera vez tarda un poco.</p>
+        <p id="offline" hidden>✓ Ya funciona sin internet</p></div></div>
     <nav class="tools-nav" aria-label="Herramientas del estudio">
       <button type="button" data-go="preparar" aria-pressed="true">Preparar arte</button>
       <button type="button" data-go="vector" aria-pressed="false">Vector Magic</button>
@@ -26,15 +29,16 @@
     </nav>
     <div class="header-end">
       <div class="switch" role="group" aria-label="Nivel">
-        <button type="button" data-mode-go="easy" aria-pressed="true">Modo Fácil</button>
-        <button type="button" data-mode-go="expert" aria-pressed="false">Modo Experto</button>
+        <button type="button" data-mode-go="easy" aria-pressed="true"><span class="wide">Modo </span>Fácil</button>
+        <button type="button" data-mode-go="expert" aria-pressed="false"><span class="wide">Modo </span>Experto</button>
       </div>
       <button type="button" id="theme"></button>
-      <button type="button" id="help" aria-expanded="false">¿Cómo se usa?</button>
+      <button type="button" id="help" aria-expanded="false"><span class="wide">¿Cómo se usa?</span><span class="short">Ayuda</span></button>
+      <button type="button" id="install" hidden>Instalar</button>
     </div>
   </div>
   <div id="alert" role="alert" hidden><span></span><button type="button" id="alert-close">Cerrar</button></div>
-  <div id="guide" hidden><ol></ol><button type="button" id="guide-ok" class="primary">Entendido</button></div>
+  <div id="guide" hidden><ol></ol><p class="more"><a href="manual.html" target="_blank">Ver el manual con imágenes</a></p><button type="button" id="guide-ok" class="primary">Entendido</button></div>
 </header>
 
 <main id="panel-preparar" class="workbench">
@@ -181,7 +185,7 @@
     <p id="quality"></p>
     <canvas id="mockup" width="800" height="880" role="img" aria-label="El diseño puesto sobre una camiseta" hidden></canvas>
     <p id="mockup-note" class="hint" hidden></p>
-    <div id="stage"><p class="hint">Abre un arte para verlo aquí.</p><img id="preview" alt="Vista previa del estampado" hidden><canvas id="editor" hidden aria-label="Editor de recorte"></canvas></div>
+    <div id="stage"><div class="empty"><p class="hint">Abre un arte para verlo aquí.</p><button type="button" id="stage-open" class="primary" disabled>Abrir arte</button></div><img id="preview" alt="Vista previa del estampado" hidden><canvas id="editor" hidden aria-label="Editor de recorte"></canvas></div>
 
     <div id="cut-bar" hidden>
       <div class="row" role="group" aria-label="Herramienta">
@@ -237,9 +241,9 @@
         </div>
       </div>
       <div class="export">
-        <button id="print" class="primary" disabled>Descargar para imprimir (PNG)</button>
-        <button id="tiff" disabled>Descargar en TIFF</button>
-        <button id="to-sheet" disabled>Enviar a la hoja de film</button>
+        <button id="print" class="primary" disabled>Descargar<span class="wide"> para imprimir</span> (PNG)</button>
+        <button id="tiff" disabled><span class="wide">Descargar en </span>TIFF</button>
+        <button id="to-sheet" disabled>Enviar a la hoja<span class="wide"> de film</span></button>
       </div>
       <div class="batch">
         <h3>Varios artes con estos ajustes</h3>

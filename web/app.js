@@ -51,6 +51,7 @@ worker.onmessage = ({ data }) => {
   if (data.type === 'ready') {
     ready = true;
     start();
+    keepForOffline();
     return;
   }
   if (data.type === 'fatal') return status('No se pudo cargar el motor. Revisa tu internet y recarga la página. (' + data.error + ')', 'error');
@@ -58,6 +59,21 @@ worker.onmessage = ({ data }) => {
   pending.delete(data.id);
   data.error ? job.reject(new Error(data.error)) : job.resolve(data.result);
 };
+// Web only: the program on the PC answers 404 for sw.js, it needs no saved copy.
+function keepForOffline() {
+  if (!navigator.serviceWorker) return;
+  navigator.serviceWorker.onmessage = ({ data }) => { if (data === 'motor-guardado') $('offline').hidden = false; };
+  navigator.serviceWorker.register('sw.js')
+    .then(() => navigator.serviceWorker.ready)
+    .then(registration => registration.active.postMessage('guardar-motor'))
+    .catch(() => {});
+}
+// Chrome, Edge and Android offer to install; iPhone does it from the Share menu.
+let installOffer = null;
+addEventListener('beforeinstallprompt', event => { event.preventDefault(); installOffer = event; $('install').hidden = false; });
+addEventListener('appinstalled', () => { $('install').hidden = true; });
+$('install').onclick = () => { installOffer?.prompt(); installOffer = null; $('install').hidden = true; };
+
 worker.onerror = () => status('No se pudo cargar el motor. Revisa tu internet y recarga la página.', 'error');
 
 async function run(message, task) {
@@ -94,7 +110,7 @@ async function start() {
   try { recovered = await restoreWork(); }
   catch { status('No pude recuperar todo tu trabajo anterior. Abre tu arte de nuevo.', 'error'); }
   $('strip').disabled = false;
-  $('art').disabled = $('designs').disabled = $('load').disabled = $('mask').disabled = false;
+  $('art').disabled = $('stage-open').disabled = $('designs').disabled = $('load').disabled = $('mask').disabled = false;
   summaries();
   status(broken ? `El preajuste "${broken}" está dañado y no se cargó. Bórralo en "Mis preajustes".`
     : recovered ? 'Listo. Recuperé tu trabajo anterior.' : 'Listo. Abre un arte para empezar.', broken ? 'error' : '');
@@ -381,7 +397,7 @@ function quality() {
 
 function show(url) {
   $('preview').src = url; $('preview').hidden = editing;
-  $('stage').querySelector('p').hidden = true;
+  $('stage').querySelector('.empty').hidden = true;
 }
 
 function preview() {
@@ -412,6 +428,8 @@ $('art').onchange = () => {
   $('art').value = '';
   if (file) openArt(file);
 };
+
+$('stage-open').onclick = () => $('art').click();
 
 async function openArt(file) {
   await run('Abriendo el arte…', async () => {
@@ -635,7 +653,10 @@ for (const button of document.querySelectorAll('[data-mode-go]')) button.onclick
   for (const other of document.querySelectorAll('[data-mode-go]')) other.setAttribute('aria-pressed', String(other === button));
 };
 
-function themeLabel() { $('theme').textContent = document.documentElement.dataset.theme === 'dark' ? 'Tema claro' : 'Tema oscuro'; }
+function themeLabel() {
+  const dark = document.documentElement.dataset.theme === 'dark';
+  $('theme').innerHTML = `<span class="wide">Tema ${dark ? 'claro' : 'oscuro'}</span><span class="short">${dark ? 'Claro' : 'Oscuro'}</span>`;
+}
 $('theme').onclick = () => {
   const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
   document.documentElement.dataset.theme = next;
@@ -848,7 +869,7 @@ const SHEET_FIELDS = ['film', 'length', 'gap', 'price', 'margin', 'mirror', 'cos
 const extraCost = () => ['cost-shirt', 'cost-print', 'cost-other'].reduce((sum, id) => sum + Math.max(0, Number($(id).value) || 0), 0);
 
 // --- The film on screen: each design can be dragged and turned. ---
-let sheetTimer = 0, sheetVersion = 0, plan = null, picked = null, dragging = false;
+let sheetTimer = 0, sheetVersion = 0, plan = null, planFor = '', picked = null, dragging = false;
 const thumbs = new Map();
 const filmSize = () => ({ width: Number($('film').value) * 10, length: Number($('length').value) * 10, gap: Number($('gap').value) });
 
@@ -863,13 +884,16 @@ function drawSheets() {
   if (!designs.length) { manual = picked = plan = null; showBoards(); $('summary').replaceChildren(); return; }
   sheetTimer = setTimeout(async () => {
     try {
+      const asked = layout();
       const result = await quote();
       for (const { key } of designs) {
         if (thumbs.has(key)) continue;
         thumbs.set(key, URL.createObjectURL(new Blob([await call('thumb', [key])], { type: 'image/png' })));
       }
       if (mine !== sheetVersion) return;
+      if (dragging) return drawSheets();  // the board is in the user's hand: apply it after the drop
       plan = result;
+      planFor = asked;
       showBoards();
     } catch (error) {
       if (mine !== sheetVersion) return;
@@ -963,6 +987,7 @@ function pick(page, index) {
 
 // What is on screen becomes the arrangement to print.
 function arrange() {
+  if (planFor !== layout()) return drawSheets();  // the board predates the last change
   manual = plan.pages.map(page => page.pieces.map(({ key, x, y, turned }) => ({ key, x, y, turned })));
   manualFor = layout();
   keepSheet();
@@ -1028,7 +1053,11 @@ for (const card of document.querySelectorAll('.step')) {
   head.append(title, pin);
   card.append(head, body);
   steps.set(id, { card, body, toggle, summary, pin });
-  toggle.onclick = () => body.hidden ? openStep(id) : setOpen(id, false);
+  toggle.onclick = () => {
+    if (!body.hidden) return setOpen(id, false);
+    openStep(id);
+    showStep(card);
+  };
   pin.onclick = () => {
     pinned.has(id) ? pinned.delete(id) : pinned.add(id);
     write('fijados', JSON.stringify([...pinned]));
@@ -1056,6 +1085,14 @@ function setOpen(id, open) {
 function openStep(id) {
   for (const other of steps.keys()) if (other !== id && !pinned.has(other)) setOpen(other, false);
   setOpen(id, true);
+}
+
+// On a phone the preview stays on top: bring the step that was opened to just below it.
+function showStep(card) {
+  if (!matchMedia('(max-width: 940px)').matches) return;
+  const under = $('preview').hidden || $('stage').hidden ? 0 : $('stage').getBoundingClientRect().height;
+  const { top } = card.getBoundingClientRect();
+  if (top < under || top > innerHeight * .6) card.scrollIntoView({ block: 'start' });
 }
 
 function summaries() {
@@ -1409,7 +1446,7 @@ $('remove-art').onclick = () => {
   for (const url of [previewUrl, originalUrl, ...Object.values(samples), ...Object.values(finishImages), ...Object.values(wearImages)]) if (url) URL.revokeObjectURL(url);
   previewUrl = originalUrl = null; samples = {}; finishImages = {}; wearImages = {};
   $('preview').removeAttribute('src'); $('preview').hidden = true;
-  $('stage').querySelector('p').hidden = false;
+  $('stage').querySelector('.empty').hidden = false;
   $('art').value = '';
   $('file-info').textContent = 'PNG o JPG. La imagen no sale de tu equipo.';
   $('quality').textContent = ''; $('quality').className = '';

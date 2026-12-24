@@ -1,0 +1,29 @@
+{
+  "name": "Espadan DTF Studio",
+  "short_name": "Espadan",
+  "lang": "es",
+  "description": "Prepara tus artes para estampar en DTF. Las imágenes no salen de tu equipo.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#121412",
+  "theme_color": "#032521",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

@@ -1,5 +1,13 @@
 # Changelog — Espadan DTF Studio Pro Edition
 
+## Sin internet, celular, manual y pruebas automáticas
+
+- La web se puede instalar (celular y computador) y, después de abrirla una vez, funciona sin internet.
+- En el celular: todos los botones caben, "Abrir arte" se ve al entrar, la vista previa sigue a la vista al elegir estilo y al recortar.
+- Corregido: mover una estampa en la hoja justo después de cambiar un número podía perder la posición.
+- Manual corto en español con imágenes (botón "¿Cómo se usa?" → "Ver el manual con imágenes").
+- Cada vez que se suben cambios, GitHub corre las pruebas del motor, de la pantalla y de la web en un navegador.
+
 ## Varios artes y hoja a mano
 
 - "Varios artes con estos ajustes": hasta 20 de una vez, a un ZIP o directo a la hoja. Avisa cuáles conviene revisar.

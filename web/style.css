@@ -1,3 +1,9 @@
+@font-face { font-family:'Instrument Sans'; font-weight:400; font-display:swap; src:url(fonts/instrument-sans-400.woff2) format('woff2'); }
+@font-face { font-family:'Instrument Sans'; font-weight:600; font-display:swap; src:url(fonts/instrument-sans-600.woff2) format('woff2'); }
+@font-face { font-family:'Instrument Sans'; font-weight:700; font-display:swap; src:url(fonts/instrument-sans-700.woff2) format('woff2'); }
+@font-face { font-family:'Space Grotesk'; font-weight:600; font-display:swap; src:url(fonts/space-grotesk-600.woff2) format('woff2'); }
+@font-face { font-family:'Space Grotesk'; font-weight:700; font-display:swap; src:url(fonts/space-grotesk-700.woff2) format('woff2'); }
+@font-face { font-family:'Space Mono'; font-weight:400; font-display:swap; src:url(fonts/space-mono-400.woff2) format('woff2'); }
 /* Espadan DTF Pressroom: warm paper (light) and its night counterpart (dark). */
 :root { color-scheme:light; --bg:#FBF9F4; --card:#FFFFFF; --soft:#F5F3EE; --line:#C1C8C5; --text:#1B1C19; --dim:#414846;
   --primary:#032521; --on-primary:#FFFFFF; --accent:#A73918; --ok:#1B6B46; --warn:#9A3412; --warn-bg:#FFEDE4; --bad:#BA1A1A; }
@@ -29,10 +35,12 @@ input[type=checkbox] { width:18px; height:18px; accent-color:var(--primary); }
 input[type=range] { accent-color:var(--primary); min-height:32px; }
 #guide { background:var(--soft); border-top:1px solid var(--line); }
 #guide ol { max-width:1360px; margin:auto; padding:12px 40px; } #guide li { margin:4px 0; }
+#guide .more { text-align:center; margin:4px 0 10px; } #guide a { color:var(--accent); font-weight:600; }
 .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; min-width:0; }
 label { display:block; margin-top:10px; color:var(--text); font-weight:600; font-size:13px; }
 label select, label input[type=number], label input[type=color] { display:block; width:100%; margin-top:4px; font-weight:400; }
 .check { display:flex; align-items:center; gap:8px; min-height:36px; margin:0; }
+.short { display:none; }  /* shorter button words, for phones */
 .file { display:flex; align-items:center; justify-content:center; position:relative; cursor:pointer; margin-top:8px; }
 .file input { position:absolute; inset:0; opacity:0; cursor:pointer; }
 .hint { color:var(--dim); font-size:12px; font-weight:400; margin:6px 0 0; }
@@ -63,7 +71,7 @@ body[data-mode=expert][data-tab=basic] .expert { display:none; }
 
 .view-head { display:flex; justify-content:space-between; gap:8px; margin-bottom:8px; }
 #stage { display:flex; min-height:420px; height:62vh; overflow:auto; border-radius:8px; background:#141513; color:#F2F1EC; }
-#stage > * { margin:auto; } #stage > .hint { color:#C1C8C5; }
+#stage > * { margin:auto; } #stage .empty { text-align:center; padding:12px; } #stage .empty .hint { color:#C1C8C5; margin:0 0 12px; }
 #preview { max-width:100%; max-height:100%; }
 #stage.zoom #preview { max-width:none; max-height:none; }
 #editor { flex:none; touch-action:none; cursor:crosshair; }
@@ -106,15 +114,31 @@ body[data-mode=expert]:not(.editing) #stage { height:52vh; min-height:340px; }
   .workbench, body[data-mode=expert] .workbench { display:flex; flex-direction:column; align-items:stretch; }
   body:not([data-tool=preparar]) .workbench { display:none; }
   .view, .side { position:static; }
-  .view { order:-1; }
+  /* The preview's parts join the column, so the picture can stay on top while the steps scroll. */
+  .view.card { display:contents; }
+  .view > * { order:-1; }
+  .workbench, body[data-mode=expert] .workbench { gap:0; }
+  .steps, .side, body[data-mode=expert] .tabs, body[data-mode=expert] .expert { margin-top:12px; }
+  body:not(.editing) #stage:has(#preview:not([hidden])), #mockup:not([hidden]) { position:sticky; top:0; z-index:10; flex:none;
+    box-shadow:0 0 0 12px var(--bg); }  /* nothing peeks out around the picture */
+  #mockup:not([hidden]) { width:100%; height:38vh; object-fit:contain; margin:0; background:var(--bg); }
+  .step, #review { scroll-margin-top:calc(38vh + 8px); }
   body[data-mode=expert] .tabs { order:0; flex-wrap:nowrap; overflow-x:auto; } .tabs button { flex:none; }
-  #stage, body[data-mode=expert]:not(.editing) #stage { min-height:240px; height:46vh; }
-  body.editing #stage { min-height:260px; height:48vh; }
+  #stage, body[data-mode=expert]:not(.editing) #stage { flex:none; min-height:220px; height:38vh; }
+  body.editing #stage { flex:none; min-height:260px; height:48vh; }
   body.editing .export { display:none; }
   body.editing { padding-bottom:0; }
-  .tools-nav, .header-end { flex-wrap:nowrap; overflow-x:auto; max-width:100%; } .tools-nav button, .header-end > button, .switch button { flex:none; white-space:nowrap; }
+  .tools-nav button, .header-end > button, .switch button { flex:none; white-space:nowrap; }
+  .tools-nav button { padding:0 10px; }
   body[data-tool=preparar] .export { position:fixed; left:0; right:0; bottom:0; flex-direction:row; background:var(--card); border-top:1px solid var(--line); padding:12px; z-index:20; margin:0; }
-  .export .primary { flex:1; }
+  .export > button { flex:1; padding:4px 8px; line-height:1.25; }
+  .export .primary { flex:1.4; }
+}
+@media (max-width:540px) {
+  .wide { display:none; }
+  .short { display:inline; }
+  .header-end > button, .switch button { padding:0 10px; }
+  #list li span { flex-basis:100%; }
 }
 
 /* Collapsible steps */
@@ -184,3 +208,4 @@ label input[type=text] { display:block; width:100%; margin-top:4px; min-height:4
 #mockup[hidden], #shirt-size-box[hidden] { display:none; }
 #products { margin-top:8px; }
 #stage[hidden] { display:none; }
+#offline { color:var(--ok); font-size:12px; margin:0; }

@@ -1,0 +1,35 @@
+# Cada vez que se suben cambios: las pruebas del motor, las de la pantalla y la web en un navegador.
+name: Pruebas
+on: [push, pull_request]
+jobs:
+  motor:
+    name: Motor y pantalla (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: pip install -r requirements.txt
+      - run: python -m unittest discover -s tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+          PYTHONUTF8: '1'
+      - run: node --test tests/*.mjs
+        shell: bash
+  web:
+    name: Web en computador, celular y sin internet
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: pip install playwright pillow
+      - run: playwright install --with-deps chromium
+      - run: python tests/navegador.py

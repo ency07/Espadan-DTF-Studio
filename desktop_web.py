@@ -16,7 +16,7 @@ WEB = ROOT / 'web'
 PORT = 47831  # fixed, so saved presets and theme are still there next time
 TYPES = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
          '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml',
-         '.json': 'application/json', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json'}
+         '.json': 'application/json', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.webp': 'image/webp', '.webmanifest': 'application/manifest+json'}
 _engine = threading.Lock()  # the engine keeps the open art: one call at a time
 
 
@@ -61,6 +61,8 @@ class Handler(BaseHTTPRequestHandler):
         if not self._ours():
             return self._refuse(403)
         name = unquote(urlsplit(self.path).path).lstrip('/') or 'index.html'
+        if name == 'sw.js':  # the offline copy is for the web: here everything is already on the PC
+            return self._refuse(404)
         # The screen asks for worker.js: here it gets the one that talks to this program.
         path = ROOT / 'desktop_worker.js' if name == 'worker.js' else (WEB / name).resolve()
         if (name != 'worker.js' and WEB not in path.parents) or not path.is_file():
