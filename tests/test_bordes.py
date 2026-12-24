@@ -19,21 +19,25 @@ def alpha(image):
     return np.asarray(image)[:, :, 3]
 
 
+# 'frame' keeps the border on purpose and 'shape' needs a picture: both are tested in test_bordes_nuevos.
+BREAKS = [style for style in edges.FINISHES[1:] if style not in ('frame', 'shape')]
+
+
 class TestBordes(unittest.TestCase):
     def test_every_finish_opens_the_corners_and_keeps_the_middle(self):
-        for style in edges.FINISHES[1:]:
+        for style in BREAKS:
             a = alpha(edges.apply(art(), style, 2))
             self.assertLess(a[:6, :6].mean(), 160, style)
             self.assertGreater(a[190:230, 130:170].mean(), 250, style)
 
     def test_more_amount_removes_more(self):
-        for style in edges.FINISHES[1:]:
+        for style in BREAKS:
             kept = [alpha(edges.apply(art(), style, n)).mean() for n in (1, 2, 3)]
             self.assertGreater(kept[0], kept[1], style)
             self.assertGreater(kept[1], kept[2], style)
 
     def test_depth_controls_how_far_the_break_goes_in(self):
-        for style in edges.FINISHES[1:]:
+        for style in BREAKS:
             kept = [alpha(edges.apply(art(), style, 2, depth=d)).mean() for d in (50, 100, 180)]
             self.assertGreater(kept[0], kept[1], style)
             self.assertGreater(kept[1], kept[2], style)

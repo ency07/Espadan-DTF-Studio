@@ -1,5 +1,7 @@
 """Entry points for the browser version. Same engine as the desktop app, no Qt."""
 import contour
+import edges
+import recolor
 import io
 import json
 import os
@@ -19,7 +21,8 @@ PREVIEW_DPI = 150
 EDITOR_SIDE = 2000  # the cut-out tools work on a copy no larger than this
 MASK_PATH = os.path.join(tempfile.gettempdir(), 'mi_forma.png')
 TEXTURE_PATH = os.path.join(tempfile.gettempdir(), 'mi_textura.png')
-_state = {'source': None, 'designs': {}, 'mask': None, 'texture': None, 'zones': []}
+SHAPE_PATH = os.path.join(tempfile.gettempdir(), 'mi_borde.png')
+_state = {'source': None, 'designs': {}, 'mask': None, 'texture': None, 'zones': [], 'shape': None}
 
 # The screen of each marked zone: angle per shape, lines per inch per size.
 ZONE_ANGLES = {'solid': 0, 'dot': 22, 'line': 45, 'square': 45, 'diamond': 45,
@@ -121,12 +124,16 @@ def config(options):
                   color_saturation=int(options.get('color_saturation', 0)),
                   color_auto=bool(options.get('color_auto', False)),
                   contour_mm=int(options.get('contour_mm', 0)),
-                  contour_color=str(options.get('contour_color', '#ffffff')))
+                  contour_color=str(options.get('contour_color', '#ffffff')),
+                  color_mode=options.get('color_mode', 'normal'), ink_count=int(options.get('ink_count', 4)),
+                  ink_colors=str(options.get('ink_colors', '')),
+                  duo_dark=str(options.get('duo_dark', '#1b1b3a')), duo_light=str(options.get('duo_light', '#f2e6c9')))
     # The width on screen always wins: a saved preset must not change it unseen.
     values.update({key: value for key, value in (options.get('advanced') or {}).items()
                    if key not in ('print_width_cm', 'print_size_enabled')})
     values['custom_mask_path'] = _state['mask']
     values['wear_texture_path'] = _state['texture']
+    values['edge_shape_path'] = _state['shape']
     return presets.validate(values)
 
 
@@ -174,6 +181,28 @@ def clear_texture():
     return True
 
 
+def set_edge_shape(data):
+    """The user's own silhouette for the edge."""
+    picture = _load(data)
+    picture.thumbnail((2000, 2000))
+    picture.save(SHAPE_PATH, 'PNG')
+    _state['shape'] = SHAPE_PATH
+    return True
+
+
+def clear_edge_shape():
+    _state['shape'] = None
+    return True
+
+
+def ink_palette(options):
+    """The inks the art is reduced to, dark to light, before any swap."""
+    c = config(options)
+    gone = list(vector_prep._background_colors(c))
+    colors = recolor.palette(_state['source'], c['ink_count'], gone, c['edge_only'], H.connected_to_border)
+    return ['#%02x%02x%02x' % color for color in colors]
+
+
 def usable(sets):
     """For each preset's advanced settings, whether the engine accepts them."""
     result = []
@@ -189,7 +218,7 @@ def usable(sets):
 def save_preset(options):
     """Same file format as the desktop program."""
     c = config(options)
-    c['custom_mask_path'] = c['wear_texture_path'] = None
+    c['custom_mask_path'] = c['wear_texture_path'] = c['edge_shape_path'] = None
     document = dict(format='espadan-dtf-preset', version=1, settings=c)
     return json.dumps(document, ensure_ascii=False, indent=2).encode('utf-8')
 
@@ -201,6 +230,7 @@ def load_preset(data):
     settings = presets.validate(document.get('settings'))
     settings.pop('custom_mask_path')
     settings.pop('wear_texture_path')
+    settings.pop('edge_shape_path')
     settings.pop('background')
     return settings
 
@@ -220,7 +250,8 @@ def thumbnails(options):
 def finishes(options):
     """The open art, small, with each edge finish."""
     shown = previews.finish_samples(_state['source'], int(options.get('edge_amount', 2)),
-                                    depth=int(options.get('edge_depth', 100)), drop=int(options.get('edge_drop', 100)))
+                                    depth=int(options.get('edge_depth', 100)), drop=int(options.get('edge_drop', 100)),
+                                    shape=edges.load_shape('shape', _state['shape']))
     return [[name, _png(image)] for name, image in shown.items()]
 
 
@@ -240,7 +271,8 @@ def render_args(c):
               'min_dot_px', 'halftone_entire', 'dither_method', 'ink_reduction', 'reduction_target',
               'preserve_glow', 'protect_highlights', 'protect_details', 'glow_strength',
               'highlight_strength', 'detail_strength', 'clean_haze', 'haze_threshold', 'shadow_boost',
-              'edge_style', 'edge_amount', 'edge_depth', 'edge_drop',
+              'edge_style', 'edge_amount', 'edge_depth', 'edge_drop', 'edge_shape_path',
+              'color_mode', 'ink_count', 'ink_colors', 'duo_dark', 'duo_light',
               'wear_kind', 'wear_amount', 'wear_size', 'wear_seed',
               'wear_texture_path', 'wear_invert',
               'color_brightness', 'color_contrast', 'color_saturation', 'color_auto',

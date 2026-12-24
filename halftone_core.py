@@ -2,6 +2,7 @@ import io
 
 import numpy as np
 import color_adjust
+import recolor
 import contour
 import edges
 import wear
@@ -213,7 +214,8 @@ class HalftoneProcessor:
                       wear_texture_path=None, wear_invert=False,
                       color_brightness=0, color_contrast=0, color_saturation=0, color_auto=False,
                       contour_mm=0, contour_color='#ffffff',
-                      zones=None):
+                      zones=None, edge_shape_path=None, color_mode='normal', ink_count=4, ink_colors='',
+                      duo_dark='#1b1b3a', duo_light='#f2e6c9'):
         """Create transparent print gaps; pattern size is in source pixels.
 
         Knockout fades colors near the garment color. Reduction lowers alpha
@@ -279,6 +281,17 @@ class HalftoneProcessor:
             pattern_size = dpi / lpi
         if output_dpi is not None:
             info['dpi'] = (output_dpi, output_dpi)
+        # Inks and tones are read from the art as it came, so every size prints the same colors.
+        inks = levels = None
+        if color_mode == 'inks':
+            gone = [(color, tolerance) for on, color, tolerance in (
+                (knockout_black, (0, 0, 0), black_tolerance), (knockout_white, (255, 255, 255), white_tolerance),
+                (knockout_garment and garment_color, recolor.from_hex(garment_color) if garment_color else None,
+                 garment_tolerance)) if on]
+            original = image_path if isinstance(image_path, Image.Image) else image
+            inks = recolor.palette(original, ink_count, gone, edge_only, HalftoneProcessor.connected_to_border)
+        elif color_mode == 'duo':
+            levels = color_adjust._levels(image)
         details = HalftoneProcessor.detail_mask(image, detail_radius) if protect_details else None
         garment_rgb = None
         if garment_color is not None:
@@ -290,7 +303,8 @@ class HalftoneProcessor:
             else:
                 garment_rgb = tuple(int(c) for c in garment_color)
         art = image
-        image = edges.apply(image, edge_style, edge_amount, edge_depth, edge_drop)
+        image = edges.apply(image, edge_style, edge_amount, edge_depth, edge_drop,
+                            edges.load_shape(edge_style, edge_shape_path))
         image = wear.apply(image, wear_kind, wear_amount, wear_size, wear_seed, image.width / dpi * 25.4,
                            wear.load_texture(wear_kind, wear_texture_path), wear_invert)
         source = np.asarray(image.convert('RGBA'))
@@ -495,6 +509,10 @@ class HalftoneProcessor:
             alpha_arr[alpha_arr < alpha_threshold] = 0
             result.putalpha(Image.fromarray(alpha_arr.astype(np.uint8), mode='L'))
         # Colors change last: what prints and what is left out stays the same.
+        if color_mode == 'inks':
+            result = recolor.inks(result, inks, ink_colors)
+        elif color_mode == 'duo':
+            result = recolor.duo(result, duo_dark, duo_light, levels)
         result = color_adjust.apply(result, color_brightness, color_contrast, color_saturation, color_auto, art)
         result = contour.apply(result, contour_mm, contour_color, dpi / 25.4, cell_size)
         for key in ('dpi', 'icc_profile'):

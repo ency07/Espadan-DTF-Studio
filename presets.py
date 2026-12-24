@@ -16,7 +16,8 @@ DEFAULTS = dict(ink_reduction=0, reduction_target='all', knockout_black=False,
                 midtone_reduction=30, light_reduction=15, pattern_size=30, angle=22,
                 shape_name='dot', alpha_halftone=True, antialias=True,
                 print_size_enabled=False, print_width_cm=30., output_dpi=300,
-                lpi_enabled=False, lpi=30., edge_style='none', edge_amount=2, edge_depth=100, edge_drop=100, wear_kind='none', wear_amount=2, wear_size=100, wear_seed=1, wear_texture_path=None, wear_invert=False, color_brightness=0, color_contrast=0, color_saturation=0, color_auto=False, contour_mm=0, contour_color='#ffffff', background='transparent', custom_mask_path=None)
+                lpi_enabled=False, lpi=30., edge_style='none', edge_amount=2, edge_depth=100, edge_drop=100, wear_kind='none', wear_amount=2, wear_size=100, wear_seed=1, wear_texture_path=None, wear_invert=False, color_brightness=0, color_contrast=0, color_saturation=0, color_auto=False, contour_mm=0, contour_color='#ffffff', background='transparent', custom_mask_path=None, edge_shape_path=None,
+                color_mode='normal', ink_count=4, ink_colors='', duo_dark='#1b1b3a', duo_light='#f2e6c9')
 
 BUILTINS = {
     'Clean start': {},
@@ -48,11 +49,12 @@ RANGES = dict(ink_reduction=(0, 100), black_tolerance=(0, 100), white_tolerance=
               light_reduction=(0, 100), pattern_size=(5, 100), angle=(0, 90),
               print_width_cm=(.1, 200), output_dpi=(72, 1200), lpi=(5, 120), edge_amount=(1, 3),
               edge_depth=(40, 200), edge_drop=(40, 250), wear_amount=(1, 3), wear_size=(50, 300), wear_seed=(1, 9999),
-              color_brightness=(-50, 50), color_contrast=(-50, 50), color_saturation=(-50, 50), contour_mm=(0, 8))
+              color_brightness=(-50, 50), color_contrast=(-50, 50), color_saturation=(-50, 50), contour_mm=(0, 8), ink_count=(2, 8))
 CHOICES = dict(reduction_target=('all', 'black', 'white', 'both'),
                shape_name=SHAPES + ('custom',),
                dither_method=(None, 'floyd-steinberg', 'bayer'),
-               edge_style=('none', 'worn', 'vignette', 'brush', 'splatter'),
+               edge_style=('none', 'worn', 'vignette', 'brush', 'splatter', 'paper', 'smoke', 'round', 'frame', 'shape'),
+               color_mode=('normal', 'inks', 'duo'),
                wear_kind=('none', 'dust', 'ink', 'cracks', 'scratches', 'weave', 'own'),
                background=('#000000', '#ffffff', 'transparent'))
 
@@ -76,10 +78,15 @@ def validate(config):
         elif isinstance(DEFAULTS[key], bool):
             if not isinstance(value, bool):
                 raise ValueError(f'{key} must be true or false.')
-        elif key in ('custom_mask_path', 'wear_texture_path') and value is not None and not isinstance(value, str):
+        elif key in ('custom_mask_path', 'wear_texture_path', 'edge_shape_path') and value is not None and not isinstance(value, str):
             raise ValueError('Invalid custom mask path.')
         elif key == 'contour_color' and not (isinstance(value, str) and re.fullmatch('#[0-9a-fA-F]{6}', value)):
             raise ValueError('Invalid outline color.')
+        elif key in ('duo_dark', 'duo_light') and not (isinstance(value, str) and re.fullmatch('#[0-9a-fA-F]{6}', value)):
+            raise ValueError('Invalid duotone color.')
+        elif key == 'ink_colors' and not (isinstance(value, str) and
+                                          re.fullmatch('((#[0-9a-fA-F]{6})?,){0,7}(#[0-9a-fA-F]{6})?', value)):
+            raise ValueError('Invalid ink colors.')
         elif key == 'garment_color' and value is not None and not (isinstance(value, str) and re.fullmatch('#[0-9a-fA-F]{6}', value)):
             raise ValueError('Invalid garment color.')
     return result

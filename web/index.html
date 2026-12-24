@@ -84,6 +84,21 @@
       <p id="style-help" class="hint"></p>
       <h3>Color y contraste</h3>
       <div id="color-box">
+        <label>Cuántos colores<select id="color_mode">
+          <option value="normal">Todos los del arte</option>
+          <option value="inks">Pocas tintas (planas)</option>
+          <option value="duo">Dos colores (duotono)</option>
+        </select></label>
+        <div id="inks-box" hidden>
+          <label>¿Cuántas tintas?<select id="ink_count"><option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></label>
+          <p class="hint">Toca un color para cambiarlo por otro.</p>
+          <div id="ink-list" class="inks"></div>
+          <button type="button" id="ink-reset">Volver a las tintas del arte</button>
+        </div>
+        <div id="duo-box" hidden>
+          <label>Color de las sombras<input type="color" id="duo_dark" value="#1b1b3a"></label>
+          <label>Color de las luces<input type="color" id="duo_light" value="#f2e6c9"></label>
+        </div>
         <label><input type="checkbox" id="color_auto"> Mejorar solo (para artes apagados)</label>
         <label>Brillo: <b id="color_brightness-value">0</b><input id="color_brightness" type="range" min="-50" max="50" step="5" value="0"></label>
         <label>Contraste: <b id="color_contrast-value">0</b><input id="color_contrast" type="range" min="-50" max="50" step="5" value="0"></label>
@@ -121,6 +136,10 @@
           <label>Tamaño de las gotas: <b id="drop-value">100%</b><input id="drop" type="range" min="40" max="250" step="10" value="100"></label>
         </div>
         <button type="button" id="fine-reset">Volver a 100%</button>
+      </div>
+      <div id="shape-box" hidden>
+        <label class="file">Subir mi forma<input id="edge-shape" type="file" accept="image/*"></label>
+        <p id="shape-name" class="hint">Un dibujo negro sobre blanco, o un PNG sin fondo. Lo que esté dibujado es lo que se conserva del arte.</p>
       </div>
       <h3>Contorno</h3>
       <div id="contour-box">

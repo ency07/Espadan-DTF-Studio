@@ -14,6 +14,8 @@ let spec = null, style = 'Sólido limpio', advanced = {}, effective = {}, origin
 const inputs = new Map();
 const editor = createEditor();
 let zones = [];  // the parts of the art with their own screen
+let inkSwaps = [];  // colors chosen instead of the art's own inks, by position
+let inkTimer = 0;
 let editing = false;
 let active = null, initial = null, cutPercent = 0;
 
@@ -180,6 +182,7 @@ function drawWearSamples() {
 function drawFine() {
   $('fine').hidden = finish === 'none';
   $('drop-box').hidden = finish !== 'splatter';
+  $('shape-box').hidden = finish !== 'shape';
   for (const id of ['depth', 'drop']) $(id + '-value').textContent = $(id).value + '%';
 }
 
@@ -341,6 +344,7 @@ function options() {
     ...colorOptions(),
     contour_mm: Number($('contour_mm').value), contour_color: $('contour_color').value,
     zones: zones.map(({ shape, size }) => ({ shape, size })),
+    ink_colors: inkSwaps.join(','),
   };
 }
 
@@ -400,6 +404,7 @@ $('art').onchange = async () => {
     editor.unload();
     $('cut-info').textContent = '';
     zones = []; drawZones();
+    forgetInks();
     cutPercent = 0;
     $('alert').hidden = true;
     art = opened;
@@ -411,13 +416,14 @@ $('art').onchange = async () => {
   if (art) { $('remove-art').hidden = false; openStep('p'); }
   preview();
   drawSamples();
-  drawFinishSamples(); drawWearSamples();
+  drawFinishSamples(); drawWearSamples(); drawInks();
 };
 for (const id of ['fabric', 'color']) $(id).onchange = () => {
   for (const key of FABRIC_KEYS) delete advanced[key];
   if (spec) { drawStyles(samples); drawFinishes(); drawWears(); }
   preview();
   drawSamples();
+  drawInks();
 };
 $('amount').onchange = () => { preview(); drawFinishSamples(); };
 for (const id of ['depth', 'drop']) {
@@ -436,7 +442,8 @@ $('width').onchange = () => {
   $('width-note').textContent = `El ancho va de 3 a 60 cm: lo dejé en ${used}.`;
   preview(); drawSamples(); drawWearSamples();
 };
-for (const id of ['edge', 'choke', 'removed']) $(id).onchange = preview;
+for (const id of ['choke', 'removed']) $(id).onchange = preview;
+$('edge').onchange = () => { preview(); drawInks(); };
 $('zoom').onchange = () => $('stage').classList.toggle('zoom', $('zoom').checked);
 $('compare').onchange = () => { if (art && previewUrl) show($('compare').checked ? originalUrl : previewUrl); };
 
@@ -464,7 +471,7 @@ $('load').onchange = async () => {
     finish = loaded.edge_style; $('amount').value = loaded.edge_amount;
     $('depth').value = loaded.edge_depth; $('drop').value = loaded.edge_drop; drawFinishes();
     setWear(loaded); setColors(loaded); setContour(loaded);
-    for (const key of ['print_width_cm', 'edge_only', 'choke_px', 'print_size_enabled', 'garment_color', 'edge_style', 'edge_amount', 'edge_depth', 'edge_drop', 'wear_kind', 'wear_amount', 'wear_size', 'wear_seed', 'wear_invert', 'color_auto', 'contour_mm', 'contour_color', ...COLORS]) delete loaded[key];
+    for (const key of ['print_width_cm', 'edge_only', 'choke_px', 'print_size_enabled', 'garment_color', 'edge_style', 'edge_amount', 'edge_depth', 'edge_drop', 'wear_kind', 'wear_amount', 'wear_size', 'wear_seed', 'wear_invert', 'color_auto', 'contour_mm', 'contour_color', 'color_mode', 'ink_count', 'ink_colors', 'duo_dark', 'duo_light', 'edge_shape_path', ...COLORS]) delete loaded[key];
     advanced = loaded;
   });
   preview();
@@ -501,7 +508,7 @@ $('remove-bg').onclick = async () => {
     changed = await commitCut();
     $('cut-info').textContent += ' Si borró de más: Editar recorte → Deshacer.';
   });
-  if (changed) { preview(); drawSamples(); drawFinishSamples(); drawWearSamples(); }
+  if (changed) { preview(); drawSamples(); drawFinishSamples(); drawWearSamples(); drawInks(); }
 };
 
 // A zone with its own screen: it is marked with the same tools as the cut-out.
@@ -582,12 +589,12 @@ $('cut-done').onclick = async () => {
   if (!editor.canLeave()) return;
   let changed = false;
   await run('Aplicando el recorte…', async () => { changed = await commitCut(); });
-  if (changed) { preview(); drawSamples(); drawFinishSamples(); drawWearSamples(); }
+  if (changed) { preview(); drawSamples(); drawFinishSamples(); drawWearSamples(); drawInks(); }
 };
 
 // Downloads always include a cut that is still open in the editor.
 async function withCut(message, task) {
-  await run(message, async () => { if (editing && await commitCut()) { preview(); drawSamples(); drawFinishSamples(); drawWearSamples(); } await task(); });
+  await run(message, async () => { if (editing && await commitCut()) { preview(); drawSamples(); drawFinishSamples(); drawWearSamples(); drawInks(); } await task(); });
 }
 
 for (const button of document.querySelectorAll('[data-go]')) button.onclick = () => {
@@ -812,6 +819,8 @@ function snapshot() {
 
 const COLORS = ['color_brightness', 'color_contrast', 'color_saturation'];
 const colorOptions = () => Object.fromEntries([['color_auto', $('color_auto').checked],
+  ['color_mode', $('color_mode').value], ['ink_count', Number($('ink_count').value)],
+  ['duo_dark', $('duo_dark').value], ['duo_light', $('duo_light').value],
   ...COLORS.map(key => [key, Number($(key).value)])]);
 const showColors = () => COLORS.forEach(key => {
   const value = Number($(key).value);
@@ -822,7 +831,59 @@ function setColors(set) {
   $('color_auto').checked = !!set.color_auto;
   for (const key of COLORS) $(key).value = set[key] ?? 0;
   showColors();
+  $('color_mode').value = set.color_mode ?? 'normal';
+  $('ink_count').value = set.ink_count ?? 4;
+  $('duo_dark').value = set.duo_dark ?? '#1b1b3a';
+  $('duo_light').value = set.duo_light ?? '#f2e6c9';
+  forgetInks();
+  showMode();
+  drawInks();
 }
+
+// --- Few inks and two colors ---
+function showMode() {
+  $('inks-box').hidden = $('color_mode').value !== 'inks';
+  $('duo-box').hidden = $('color_mode').value !== 'duo';
+}
+// A swapped color belongs to one art and one number of inks.
+function forgetInks() {
+  inkSwaps = [];
+  $('ink-list').replaceChildren();
+}
+function drawInks() {
+  clearTimeout(inkTimer);
+  if (!art || $('color_mode').value !== 'inks') return;
+  inkTimer = setTimeout(() => run('Leyendo los colores del arte…', async () => {
+    if (!art) return;
+    const list = await call('ink_palette', [options()]);
+    $('ink-list').replaceChildren(...list.map((own, index) => {
+      const input = Object.assign(document.createElement('input'),
+        { type: 'color', value: inkSwaps[index] || own, title: 'Tinta ' + (index + 1) });
+      input.setAttribute('aria-label', 'Tinta ' + (index + 1));
+      input.onchange = () => {
+        inkSwaps = Array.from({ length: list.length }, (_, i) => inkSwaps[i] || '');
+        inkSwaps[index] = input.value;
+        preview();
+      };
+      return input;
+    }));
+  }), 400);
+}
+$('color_mode').onchange = () => { showMode(); drawInks(); preview(); };
+$('ink_count').onchange = () => { forgetInks(); drawInks(); preview(); };
+$('ink-reset').onclick = () => { forgetInks(); drawInks(); preview(); };
+for (const id of ['duo_dark', 'duo_light']) $(id).onchange = () => preview();
+
+$('edge-shape').onchange = async () => {
+  const file = $('edge-shape').files[0];
+  $('edge-shape').value = '';
+  if (!file) return;
+  await run('Cargando tu forma…', async () => {
+    await call('set_edge_shape', [], await file.arrayBuffer());
+    $('shape-name').textContent = `Usando "${file.name}". Se olvida al cerrar el programa.`;
+  });
+  preview(); drawFinishSamples();
+};
 for (const key of COLORS) { $(key).oninput = showColors; $(key).onchange = () => preview(); }
 $('color_auto').onchange = () => preview();
 $('color-reset').onclick = () => { setColors({}); preview(); };
@@ -1079,6 +1140,7 @@ $('remove-art').onclick = () => {
   $('quality').textContent = ''; $('quality').className = '';
   $('cut-info').textContent = ''; $('head-info').textContent = 'Sin arte';
   $('compare').checked = false; $('done-box').hidden = true; $('remove-art').hidden = true;
+  forgetInks();
   drawStyles(); drawFinishes(); buttons(); openStep('1'); summaries();
   status('Arte quitado. Abre otro cuando quieras.');
 };

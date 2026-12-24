@@ -1,5 +1,11 @@
 # Changelog — Espadan DTF Studio Pro Edition
 
+## Pocas tintas, duotono y bordes nuevos
+
+- Paso 4: "Cuántos colores" permite dejar el arte en 2 a 8 tintas planas (cada una se puede cambiar por otro color) o en dos colores (duotono).
+- Paso 5: bordes nuevos: papel rasgado, humo, pincelada redonda, marco y "Mi forma" (con un dibujo que subes tú).
+- La exportación para Vector Magic sale con los mismos colores elegidos.
+
 ## Grano natural
 
 - Trama nueva de puntos al azar, sin cuadrícula ni patrón repetido, para pieles y degradados. También en las zonas.

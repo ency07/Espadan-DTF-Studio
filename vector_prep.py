@@ -6,6 +6,7 @@ blended edge pixels to place outlines, and lets you pick the palette there.
 import numpy as np
 from PIL import Image
 import color_adjust
+import recolor
 import contour
 import edges
 import wear
@@ -28,8 +29,9 @@ def _background_colors(settings):
 def clean(image, settings):
     """Original colors and resolution, background removed."""
     art = image
-    image = edges.apply(image, settings.get('edge_style', 'none'), settings.get('edge_amount', 2),
-                        settings.get('edge_depth', 100), settings.get('edge_drop', 100))
+    style = settings.get('edge_style', 'none')
+    image = edges.apply(image, style, settings.get('edge_amount', 2), settings.get('edge_depth', 100),
+                        settings.get('edge_drop', 100), edges.load_shape(style, settings.get('edge_shape_path')))
     width_mm = (settings['print_width_cm'] * 10 if settings.get('print_size_enabled')
                 else image.width / settings.get('output_dpi', 300) * 25.4)
     image = wear.apply(image, settings.get('wear_kind', 'none'), settings.get('wear_amount', 2),
@@ -45,7 +47,15 @@ def clean(image, settings):
             match = match * H.connected_to_border((distance < limit) | (source[:, :, 3] == 0))
         source[:, :, 3] = np.rint(source[:, :, 3] * (1 - match)).astype(np.uint8)
     H._remove_small_components(source[:, :, 3], 9)
-    result = color_adjust.apply(Image.fromarray(source), settings.get('color_brightness', 0), settings.get('color_contrast', 0),
+    painted = Image.fromarray(source)
+    if settings.get('color_mode') == 'inks':
+        gone = list(_background_colors(settings))
+        painted = recolor.inks(painted, recolor.palette(art, settings.get('ink_count', 4), gone,
+                               settings.get('edge_only'), H.connected_to_border), settings.get('ink_colors', ''))
+    elif settings.get('color_mode') == 'duo':
+        painted = recolor.duo(painted, settings.get('duo_dark', '#1b1b3a'), settings.get('duo_light', '#f2e6c9'),
+                              color_adjust._levels(art))
+    result = color_adjust.apply(painted, settings.get('color_brightness', 0), settings.get('color_contrast', 0),
                        settings.get('color_saturation', 0), settings.get('color_auto', False), art)
     return contour.apply(result, settings.get('contour_mm', 0), settings.get('contour_color', '#ffffff'),
                          result.width / width_mm)

@@ -17,7 +17,12 @@ FINISHES = [('none', 'Recto', 'La imagen tal cual, con sus cuatro esquinas.'),
             ('worn', 'Desgastado', 'Orilla rota, como un afiche viejo.'),
             ('vignette', 'Viñeta', 'Se funde en puntos hacia la camiseta.'),
             ('brush', 'Brochazos', 'Como pintado con brocha.'),
-            ('splatter', 'Salpicado', 'Orilla rota con gotas alrededor.')]
+            ('splatter', 'Salpicado', 'Orilla rota con gotas alrededor.'),
+            ('paper', 'Papel rasgado', 'Como arrancado a mano, con fibras en la orilla.'),
+            ('smoke', 'Humo', 'El arte se deshace en remolinos suaves.'),
+            ('round', 'Pincelada redonda', 'Un solo brochazo en círculo.'),
+            ('frame', 'Marco', 'Una línea alrededor, separada del dibujo. Para artes de fondo completo.'),
+            ('shape', 'Mi forma', 'La silueta que tú subas: escudo, mancha, sello…')]
 AMOUNTS = [(1, 'Poco'), (2, 'Medio'), (3, 'Mucho')]
 WEARS = [('none', 'Sin desgaste', 'El arte completo, como está.'),
          ('dust', 'Polvo', 'Puntitos faltantes, como estampado con muchos lavados.'),
@@ -151,6 +156,10 @@ def summary(c):
         lines.append('Se ajusta el color de la tinta.')
     if c.get('contour_mm'):
         lines.append(f"Contorno de {c['contour_mm']} mm alrededor, incluido en el ancho.")
+    if c.get('color_mode') == 'inks':
+        lines.append(f"Se reduce a {c['ink_count']} tintas planas.")
+    elif c.get('color_mode') == 'duo':
+        lines.append('Todo el arte queda en dos colores.')
     if c['choke_px']:
         lines.append(f"Se recorta {c['choke_px']} px de la orilla.")
     if c['min_dot_px'] > 1:

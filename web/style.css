@@ -158,6 +158,8 @@ label input[type=text] { display:block; width:100%; margin-top:4px; min-height:4
 
 #restore-all, #strip { width:100%; margin-top:8px; }
 #fine input[type=range], #wear-fine input[type=range], #color-box input[type=range], #contour-box input[type=range] { display:block; width:100%; }
+.inks { display:flex; flex-wrap:wrap; gap:8px; margin:8px 0; }
+.inks input[type=color] { width:48px; padding:4px; }
 
 #zones { list-style:none; padding:0; margin:8px 0 0; display:grid; gap:8px; }
 #zones li { display:grid; grid-template-columns:56px 1fr 1fr auto; gap:6px; align-items:center; }
