@@ -167,8 +167,18 @@ label input[type=text] { display:block; width:100%; margin-top:4px; min-height:4
 #zones select { min-width:0; }
 
 .pages-view { display:flex; flex-wrap:wrap; gap:16px; align-items:flex-start; margin:12px 0; }
-.pages-view figure { margin:0; width:min(320px, 100%); }
-.pages-view img { display:block; width:100%; height:auto; border:1px solid var(--line); border-radius:6px; background:repeating-conic-gradient(#444 0 25%, #555 0 50%) 0 0 / 20px 20px; }
+.pages-view figure { margin:0; width:min(480px, 100%); }
+.board { position:relative; width:100%; overflow:hidden; border:1px solid var(--line); border-radius:6px; background:repeating-conic-gradient(#444 0 25%, #555 0 50%) 0 0 / 20px 20px; }
+.board.mirrored { transform:scaleX(-1); }
+.board .piece { position:absolute; min-height:0; padding:0; border:0; border-radius:0; background:none; outline:1px dashed #ffffff55; outline-offset:-1px; touch-action:none; cursor:grab; user-select:none; }
+.board .piece:active { cursor:grabbing; }
+.board .piece img { position:absolute; left:50%; top:50%; width:100%; height:100%; max-width:none; transform:translate(-50%, -50%); pointer-events:none; }
+.board .piece.picked, .board .piece:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; z-index:1; }
+.board .piece.crowded { outline:2px solid #ff4d4d; background:#ff000055; }
+.board .cut-line { position:absolute; left:0; right:0; margin-top:-1px; border-top:2px dashed #ffd84d; pointer-events:none; }
+.batch h3 { margin:14px 0 0; font-size:14px; }
+#batch-note { margin:8px 0 0; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:var(--soft); font-size:12px; }
+#batch-note span { display:block; }
 .pages-view figcaption { font-size:13px; margin-top:6px; }
 #mockup { display:block; margin:12px auto 0; width:min(100%, 420px); height:auto; }
 #mockup[hidden], #shirt-size-box[hidden] { display:none; }

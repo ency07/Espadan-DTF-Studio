@@ -3,6 +3,7 @@ import * as textures from './textures.js';
 import * as project from './project.js';
 import { createHistory } from './history.js';
 import { fileName } from './names.js';
+import { move, turn, shownLength } from './board.js';
 import { PRODUCTS, SHIRTS, draw as drawShirt } from './shirt.js';
 import { FABRIC_KEYS, clean, toFile, fromFile } from './presets.js';
 
@@ -337,7 +338,7 @@ function buttons() {
   $('zone-pick').disabled = !art || busy > 0;
   $('cut-done').disabled = busy > 0;
   $('sheets').disabled = !designs.length || busy > 0;
-  $('to-sheet').disabled = !art || busy > 0;
+  $('to-sheet').disabled = $('batch-zip').disabled = $('batch-sheet').disabled = !art || busy > 0;
   $('sheet-clear').disabled = !designs.length || busy > 0;
   $('undo').disabled = !past.canUndo || busy > 0;
   $('redo').disabled = !past.canRedo || busy > 0;
@@ -707,16 +708,21 @@ function drawList() {
   $('list').replaceChildren(...designs.map((design, index) => {
     const row = document.createElement('li');
     row.append(Object.assign(document.createElement('span'), { textContent: design.name }));
-    for (const [key, text] of [['width_cm', 'Ancho (cm)'], ['copies', 'Copias']]) {
+    for (const [key, text, top] of [['width_cm', 'Ancho (cm)', 200], ['copies', 'Copias', 300]]) {
       const label = document.createElement('label');
       const input = Object.assign(document.createElement('input'),
-        { type: 'number', min: 1, step: key === 'copies' ? 1 : 'any', value: design[key] });
-      input.onchange = () => { design[key] = Math.max(1, Number(input.value) || 1); input.value = design[key]; warn(); countCopies(); keepSheet(); drawSheets(); };
+        { type: 'number', min: 1, max: top, step: key === 'copies' ? 1 : 'any', value: design[key] });
+      input.onchange = () => {
+        const value = Math.min(top, Math.max(1, Number(input.value) || 1));
+        design[key] = key === 'copies' ? Math.round(value) : value;
+        input.value = design[key];
+        warn(); countCopies(); keepSheet(); drawSheets();
+      };
       label.append(text, input); row.append(label);
     }
     const remove = Object.assign(document.createElement('button'), { textContent: 'Quitar', type: 'button' });
     remove.onclick = () => {
-      designs.splice(index, 1); drawList(); buttons();
+      designs.splice(index, 1); forgetThumb(design.key); drawList(); buttons();
       keepSheet(); keep('diseno:' + design.key, null);
       run('Quitando…', () => call('remove_design', [design.key])).then(drawSheets);
     };
@@ -760,20 +766,71 @@ async function addDesigns(files) {
   drawList(); buttons(); drawSheets();
 }
 
+async function addToSheet(blob, name) {
+  const key = 'd' + (++nextId), taken = designs.filter(design => design.name.startsWith(name)).length;
+  const { width_cm } = await call('add_design', [key], await blob.arrayBuffer());
+  keep('diseno:' + key, blob);
+  designs.push({ key, name: taken ? `${name} (${taken + 1})` : name, width_cm, natural: width_cm, copies: 1 });
+}
+
 $('to-sheet').onclick = () => reviewed('Enviando a la hoja…', async () => {
   const png = await call('render', [options(), true]);
-  const key = 'd' + (++nextId), taken = designs.filter(design => design.name.startsWith(art.name)).length;
-  const { width_cm } = await call('add_design', [key], await new Blob([png]).arrayBuffer());
-  keep('diseno:' + key, new Blob([png], { type: 'image/png' }));
-  designs.push({ key, name: taken ? `${art.name} (${taken + 1})` : art.name, width_cm, natural: width_cm, copies: 1 });
+  await addToSheet(new Blob([png], { type: 'image/png' }), art.name);
   drawList(); drawSheets();
 });
+
+// --- Several arts with the same settings ---
+const BATCH_LIMIT = 20;
+async function batch(input, toSheet) {
+  const files = [...input.files];
+  input.value = '';
+  if (!files.length) return;
+  const note = $('batch-note');
+  note.hidden = true;
+  if (files.length > BATCH_LIMIT) return status(`Son ${files.length} archivos: elige máximo ${BATCH_LIMIT} por tanda.`, 'error');
+  await run('Preparando varios artes…', async () => {
+    const settings = options(), done = [], review = [], failed = [];
+    let ready = 0;
+    for (const [number, file] of files.entries()) {
+      status(`Preparando ${number + 1} de ${files.length}: ${file.name}`, 'busy');
+      const name = file.name.replace(/\.[^.]+$/, '');
+      try {
+        const { png, problems } = await call('other_art', [settings], await file.arrayBuffer());
+        const blob = new Blob([png], { type: 'image/png' });
+        if (problems.length) review.push(`Revisa "${file.name}": ${problems.join(' ')}`);
+        if (toSheet) await addToSheet(blob, name);
+        else done.push({ name: fileName(name, settings.width_cm, settings.fabric, 'imprimir', 'png'), blob });
+        ready++;
+      } catch (error) { failed.push(`No salió "${file.name}": ${error.message}`); }
+    }
+    if (done.length) {
+      const data = await new Blob(done.map(item => item.blob)).arrayBuffer();
+      download(await call('zip_files', [done.map(item => item.name), done.map(item => item.blob.size)], data),
+        'espadan_varios.zip', 'application/zip');
+    }
+    if (toSheet && ready) { drawList(); drawSheets(); }
+    const first = !ready ? 'No salió ningún arte.'
+      : `${ready} de ${files.length} artes listos ${toSheet ? 'en la hoja (pestaña "Hoja y costos")' : 'en el ZIP'}.`;
+    note.replaceChildren(...[first, ...failed, ...review]
+      .map(textContent => Object.assign(document.createElement('span'), { textContent })));
+    note.hidden = false;
+  });
+}
+$('batch-zip').onchange = () => batch($('batch-zip'), false);
+$('batch-sheet').onchange = () => batch($('batch-sheet'), true);
 
 const sheetArgs = () => [designs, Number($('film').value), Number($('length').value), Number($('gap').value)];
 const money = value => '$' + Math.round(value).toLocaleString('es-CO');
 
+// The arrangement made by hand holds only for the same designs, sizes and film.
+let manual = null, manualFor = '';
+const layout = () => JSON.stringify([$('film').value, $('length').value, $('gap').value,
+  ...designs.map(design => [design.key, design.width_cm, design.copies])]);
+
 async function quote() {
-  const result = await call('quote', [...sheetArgs(), Number($('price').value), Number($('margin').value), extraCost()]);
+  const dropped = Boolean(manual) && manualFor !== layout();
+  if (dropped) { manual = null; picked = null; keepSheet(); }
+  const result = await call('quote', [...sheetArgs(), Number($('price').value), Number($('margin').value), extraCost(), manual]);
   const extra = extraCost();
   const lines = [`${result.sheets} hoja(s) · ${result.meters.toFixed(2)} m de film · film ${money(result.total)}`
       + (extra ? ` · pedido completo ${money(result.order)}` : ''),
@@ -781,6 +838,8 @@ async function quote() {
       + (extra ? ` · te cuesta ${money(r.unit)}` : '') + ` · precio sugerido ${money(r.sale)} · ganas ${money(r.sale - r.unit)}`),
     extra ? 'El precio sugerido suma film, camiseta, estampado y empaque, más tu margen.'
       : 'El precio sugerido solo suma el film y tu margen. Pon abajo lo que cuestan la camiseta y el estampado.'];
+  if (dropped) lines.unshift('Cambiaste diseños o medidas: volví al acomodo automático.');
+  if (result.pages.some(page => page.crowded.length)) lines.unshift('Hay estampas montadas (en rojo): sepáralas antes de descargar.');
   $('summary').replaceChildren(...lines.map(text => Object.assign(document.createElement('p'), { textContent: text })));
   return result;
 }
@@ -788,56 +847,164 @@ async function quote() {
 const SHEET_FIELDS = ['film', 'length', 'gap', 'price', 'margin', 'mirror', 'cost-shirt', 'cost-print', 'cost-other'];
 const extraCost = () => ['cost-shirt', 'cost-print', 'cost-other'].reduce((sum, id) => sum + Math.max(0, Number($(id).value) || 0), 0);
 
-// What the film will look like, redrawn a moment after any change.
-let sheetTimer = 0, sheetVersion = 0, pageUrls = [];
-function clearSheets() {
-  pageUrls.forEach(url => URL.revokeObjectURL(url));
-  pageUrls = [];
-  $('pages').replaceChildren();
+// --- The film on screen: each design can be dragged and turned. ---
+let sheetTimer = 0, sheetVersion = 0, plan = null, picked = null, dragging = false;
+const thumbs = new Map();
+const filmSize = () => ({ width: Number($('film').value) * 10, length: Number($('length').value) * 10, gap: Number($('gap').value) });
+
+function forgetThumb(key) {
+  URL.revokeObjectURL(thumbs.get(key));
+  thumbs.delete(key);
 }
+
 function drawSheets() {
   const mine = ++sheetVersion;
   clearTimeout(sheetTimer);
-  if (!designs.length) { clearSheets(); $('summary').replaceChildren(); return; }
+  if (!designs.length) { manual = picked = plan = null; showBoards(); $('summary').replaceChildren(); return; }
   sheetTimer = setTimeout(async () => {
     try {
       const result = await quote();
-      const figures = [];
-      const urls = [];
-      for (const [index, page] of result.pages.entries()) {
-        const png = await call('sheet_preview', [...sheetArgs(), index, $('mirror').checked]);
-        if (mine !== sheetVersion) return urls.forEach(url => URL.revokeObjectURL(url));
-        urls.push(URL.createObjectURL(new Blob([png], { type: 'image/png' })));
-        const figure = document.createElement('figure');
-        figure.append(Object.assign(document.createElement('img'), { src: urls[index], alt: `Hoja ${index + 1}` }),
-          Object.assign(document.createElement('figcaption'), { textContent:
-            `Hoja ${index + 1}: ${$('film').value} × ${page.length_cm.toFixed(1)} cm · ${Math.round(page.used)}% aprovechado` }));
-        figures.push(figure);
+      for (const { key } of designs) {
+        if (thumbs.has(key)) continue;
+        thumbs.set(key, URL.createObjectURL(new Blob([await call('thumb', [key])], { type: 'image/png' })));
       }
-      clearSheets();
-      pageUrls = urls;
-      $('pages').append(...figures);
+      if (mine !== sheetVersion) return;
+      plan = result;
+      showBoards();
     } catch (error) {
       if (mine !== sheetVersion) return;
-      clearSheets();
+      plan = null;
+      showBoards();
       $('summary').replaceChildren(Object.assign(document.createElement('p'), { className: 'warn', textContent: error.message }));
     }
   }, 350);
 }
-for (const id of SHEET_FIELDS) $(id).onchange = () => { keepSheet(); drawSheets(); };
+
+function showBoards() {
+  if (dragging) return;  // the drop draws again
+  const focused = document.activeElement?.classList.contains('piece');
+  $('arrange').hidden = !plan;
+  $('pages').replaceChildren(...(plan ? plan.pages.map(board) : []));
+  $('turn').disabled = !picked || !plan?.pages[picked.page]?.pieces[picked.index];
+  $('auto').disabled = !manual;
+  if (focused) $('pages').querySelector('.piece.picked')?.focus({ preventScroll: true });
+}
+
+function position(element, piece, film, shown) {
+  Object.assign(element.style, { left: 100 * piece.x / film.width + '%', top: 100 * piece.y / shown + '%',
+    width: 100 * piece.w / film.width + '%', height: 100 * piece.h / shown + '%' });
+}
+
+function board(page, number) {
+  const film = filmSize(), shown = shownLength(page.pieces, film), mirrored = $('mirror').checked;
+  const area = Object.assign(document.createElement('div'), { className: mirrored ? 'board mirrored' : 'board' });
+  area.style.aspectRatio = `${film.width} / ${shown}`;
+  const end = Object.assign(document.createElement('i'), { className: 'cut-line' });
+  end.style.top = 100 * page.length_cm * 10 / shown + '%';
+  area.append(end, ...page.pieces.map((piece, index) => {
+    const design = designs.find(entry => entry.key === piece.key);
+    const element = Object.assign(document.createElement('button'), { type: 'button', className: 'piece' });
+    element.classList.toggle('picked', picked?.page === number && picked.index === index);
+    element.classList.toggle('crowded', page.crowded.includes(index));
+    element.setAttribute('aria-label', `${design?.name}, hoja ${number + 1}. Arrastra o usa las flechas para mover, R para girar.`);
+    element.dataset.at = `${number}-${index}`;
+    const picture = Object.assign(document.createElement('img'), { src: thumbs.get(piece.key), alt: '', draggable: false });
+    if (piece.turned) Object.assign(picture.style, { width: 100 * piece.h / piece.w + '%',
+      height: 100 * piece.w / piece.h + '%', transform: 'translate(-50%, -50%) rotate(-90deg)' });
+    element.append(picture);
+    position(element, piece, film, shown);
+
+    element.onpointerdown = down => {
+      down.preventDefault();
+      element.setPointerCapture(down.pointerId);
+      element.focus({ preventScroll: true });
+      pick(number, index);
+      const scale = area.clientWidth / film.width, side = mirrored ? -1 : 1, from = { x: piece.x, y: piece.y };
+      let moved = false;
+      dragging = true;
+      element.onpointermove = event => {
+        const dx = event.clientX - down.clientX, dy = event.clientY - down.clientY;
+        if (!moved && Math.hypot(dx, dy) < 4) return;
+        moved = true;
+        Object.assign(piece, move(page.pieces, index, from.x + side * dx / scale, from.y + dy / scale, film));
+        position(element, piece, film, shown);
+      };
+      element.onpointerup = element.onpointercancel = () => {
+        element.onpointermove = element.onpointerup = element.onpointercancel = null;
+        dragging = false;
+        moved ? arrange() : showBoards();
+      };
+    };
+    element.onfocus = () => pick(number, index);
+    element.onkeydown = event => {
+      const step = event.shiftKey ? 10 : 1;
+      const way = { ArrowLeft: [mirrored ? step : -step, 0], ArrowRight: [mirrored ? -step : step, 0],
+        ArrowUp: [0, -step], ArrowDown: [0, step] }[event.key];
+      if (event.key.toLowerCase() === 'r' && !event.ctrlKey && !event.metaKey) return turnPicked();
+      if (!way) return;
+      event.preventDefault();
+      Object.assign(piece, move(page.pieces, index, piece.x + way[0], piece.y + way[1], film, 0));
+      arrange();
+    };
+    return element;
+  }));
+  const figure = document.createElement('figure');
+  figure.append(area, Object.assign(document.createElement('figcaption'), { textContent:
+    `Hoja ${number + 1}: ${$('film').value} × ${page.length_cm.toFixed(1)} cm · ${Math.round(page.used)}% aprovechado` }));
+  return figure;
+}
+
+function pick(page, index) {
+  picked = { page, index };
+  for (const element of $('pages').querySelectorAll('.piece'))
+    element.classList.toggle('picked', element.dataset.at === `${page}-${index}`);
+  $('turn').disabled = false;
+}
+
+// What is on screen becomes the arrangement to print.
+function arrange() {
+  manual = plan.pages.map(page => page.pieces.map(({ key, x, y, turned }) => ({ key, x, y, turned })));
+  manualFor = layout();
+  keepSheet();
+  showBoards();
+  drawSheets();
+}
+
+function turnPicked() {
+  const pieces = plan?.pages[picked?.page]?.pieces, piece = pieces?.[picked.index];
+  if (!piece) return;
+  const turned = turn(piece, filmSize());
+  if (!turned) return status('Así no cabe en el film: hazlo más angosto o sube el largo de la hoja.', 'error');
+  pieces[picked.index] = turned;
+  arrange();
+}
+$('turn').onclick = turnPicked;
+$('auto').onclick = () => { manual = picked = null; keepSheet(); drawSheets(); };
+
+for (const id of SHEET_FIELDS) $(id).onchange = () => {
+  const input = $(id);
+  if (input.type === 'number' && input.value !== '') {
+    if (input.max && Number(input.value) > Number(input.max)) input.value = input.max;
+    if (input.min && Number(input.value) < Number(input.min)) input.value = input.min;
+  }
+  keepSheet(); drawSheets();
+};
 
 $('sheet-clear').onclick = () => {
   if (!confirm('¿Quitar todos los diseños de la hoja?')) return;
   const gone = designs.splice(0);
+  gone.forEach(design => forgetThumb(design.key));
   drawList(); buttons(); drawSheets();
   for (const design of gone) keep('diseno:' + design.key, null);
   run('Vaciando la hoja…', async () => { for (const design of gone) await call('remove_design', [design.key]); });
 };
 
 $('sheets').onclick = () => run('Armando las hojas a 300 DPI… puede tardar.', async () => {
-  const { sheets } = await quote();
+  const { sheets, pages } = await quote();
+  const bad = pages.findIndex(page => page.crowded.length);
+  if (bad >= 0) throw new Error(`Hay estampas montadas en la hoja ${bad + 1} (en rojo). Sepáralas antes de descargar.`);
   for (let i = 0; i < sheets; i++) {
-    download(await call('sheet_png', [...sheetArgs(), i, $('mirror').checked]), `hoja_${i + 1}.png`);
+    download(await call('sheet_png', [...sheetArgs(), i, $('mirror').checked, manual]), `hoja_${i + 1}.png`);
   }
 });
 
@@ -1265,7 +1432,8 @@ const keepArt = () => { if (artSaved && !restoring) keep('arte', artSaved); };
 function keepSheet() {
   if (restoring) return;
   const fields = Object.fromEntries(SHEET_FIELDS.map(id => [id, $(id).type === 'checkbox' ? $(id).checked : $(id).value]));
-  keep('hoja', { designs: designs.map(design => ({ ...design })), fields, nextId });
+  keep('hoja', { designs: designs.map(design => ({ ...design })), fields, nextId,
+    hand: manual && { pages: manual, for: manualFor } });
 }
 
 // The choices for this art: what undo steps through, and what is there next time.
@@ -1323,6 +1491,7 @@ async function restoreWork() {
         await call('add_design', [design.key], await blob.arrayBuffer());
         designs.push(design);
       }
+      if (sheetSaved.hand) { manual = sheetSaved.hand.pages; manualFor = sheetSaved.hand.for; }
       drawList(); drawSheets();
     }
     if (saved) {

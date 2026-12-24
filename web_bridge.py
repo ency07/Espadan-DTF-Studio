@@ -6,6 +6,8 @@ import io
 import json
 import os
 import tempfile
+import warnings
+import zipfile
 import numpy as np
 from PIL import Image, ImageChops, ImageOps
 import preflight
@@ -29,10 +31,24 @@ ZONE_ANGLES = {'solid': 0, 'dot': 22, 'line': 45, 'square': 45, 'diamond': 45,
                'swell': 45, 'crosshatch': 45, 'rings': 0, 'brick': 0, 'star': 0, 'latin': 0, 'grain': 0}
 ZONE_SIZES = {'grueso': 15, 'medio': 25, 'fino': 35}
 ZONE_LIMIT = 6
+# Above these the screen (above all on a phone) freezes or runs out of memory.
+PIXEL_LIMIT = 80_000_000
+PIECE_LIMIT = 300
 
 
 def _load(data):
-    return H.load_image(io.BytesIO(bytes(data)))
+    data = bytes(data)
+    try:
+        with warnings.catch_warnings():  # the size is judged right here
+            warnings.simplefilter('ignore', Image.DecompressionBombWarning)
+            with Image.open(io.BytesIO(data)) as header:  # only reads the size
+                huge = header.width * header.height > PIXEL_LIMIT
+    except Image.DecompressionBombError:
+        huge = True
+    if huge:
+        raise ValueError(f'La imagen es demasiado grande (más de {PIXEL_LIMIT // 1_000_000} megapíxeles). '
+                         'Redúcela antes de abrirla.')
+    return H.load_image(io.BytesIO(data))
 
 
 def _png(image, dpi=None):
@@ -325,6 +341,33 @@ def check(options):
     return {'problems': problems, 'png': _png(marked) if problems else None}
 
 
+def other_art(options, data):
+    """Another art with the same settings. The open art and its marks stay as they were."""
+    image = _load(data)
+    kept = {key: _state.get(key) for key in ('source', 'original', 'zones')}
+    _state.update(source=image, original=image, zones=[])
+    try:
+        options = dict(options, zones=[], ink_colors='')  # marks and swapped inks belong to one art
+        problems = check(options)['problems']
+        return {'png': render(options, True), 'width': image.width, 'problems': [p['text'] for p in problems]}
+    finally:
+        _state.update(kept)
+
+
+def zip_files(names, sizes, data):
+    """One ZIP with several files; data is all of them one after another."""
+    data = bytes(data)
+    buffer, used, start = io.BytesIO(), {}, 0
+    with zipfile.ZipFile(buffer, 'w') as archive:  # stored as they are: PNGs are already compressed
+        for name, size in zip(names, sizes):
+            stem, extension = os.path.splitext(name)
+            used[name] = used.get(name, 0) + 1
+            archive.writestr(f'{stem} ({used[name]}){extension}' if used[name] > 1 else name,
+                             data[start:start + size])
+            start += size
+    return buffer.getvalue()
+
+
 def test_strip():
     return _png(preflight.test_strip(), 300)
 
@@ -345,7 +388,7 @@ def vector(options, shape):
 
 
 THUMB_SIDE = 700  # enough to look at the sheet on screen
-PREVIEW_WIDTH = 700
+STALE = 'El acomodo a mano ya no coincide con los diseños. Vuelve al acomodo automático.'
 
 
 def add_design(key, data):
@@ -363,7 +406,52 @@ def remove_design(key):
     return True
 
 
-def _plan(items, film_cm, length_cm, gap_mm):
+def thumb(key):
+    return _png(_state['designs'][key]['thumb'])
+
+
+def _by_hand(keys, sizes, manual, film, length):
+    """The sheets as the user arranged them: manual is one list of {key, x, y, turned} per sheet, in mm."""
+    waiting = {}
+    for index, key in enumerate(keys):
+        waiting.setdefault(key, []).append(index)
+    sheets = []
+    for page in manual:
+        placed = []
+        for piece in page:
+            if not waiting.get(piece['key']):
+                raise ValueError(STALE)
+            index = waiting[piece['key']].pop(0)
+            w, h = sizes[index]
+            turned = bool(piece['turned'])
+            if turned:
+                w, h = h, w
+            if w > film + 1e-6 or h > length + 1e-6:
+                raise ValueError(f'Un diseño de {w / 10:.1f} × {h / 10:.1f} cm no cabe así en la hoja.')
+            x, y = min(max(0.0, float(piece['x'])), film - w), min(max(0.0, float(piece['y'])), length - h)
+            placed.append((index, x, y, w, h, turned))
+        if placed:
+            sheets.append({'length': max(y + h for _, _, y, _, h, _ in placed), 'items': placed})
+    if any(waiting.values()):
+        raise ValueError(STALE)
+    return sheets
+
+
+def _crowded(placed):
+    """Which of the placed designs sit on top of another one."""
+    bad = set()
+    for i, (_, x, y, w, h, _) in enumerate(placed):
+        for j, (_, a, b, c, d, _) in enumerate(placed[:i]):
+            if x < a + c - .01 and a < x + w - .01 and y < b + d - .01 and b < y + h - .01:
+                bad.update((i, j))
+    return sorted(bad)
+
+
+def _plan(items, film_cm, length_cm, gap_mm, manual=None):
+    total = sum(int(item['copies']) for item in items)
+    if total > PIECE_LIMIT:
+        raise ValueError(f'Son {total} estampas y el máximo por pedido es {PIECE_LIMIT}. '
+                         'Baja las copias o haz dos pedidos.')
     keys, sizes = [], []
     for item in items:
         width, height = _state['designs'][item['key']]['size']
@@ -373,11 +461,13 @@ def _plan(items, film_cm, length_cm, gap_mm):
             sizes.append((wide, wide * height / width))
     if not sizes:
         raise ValueError('Agrega al menos un diseño.')
-    return keys, sizes, sheet.pack(sizes, film_cm * 10, gap_mm, length_cm * 10)
+    sheets = (_by_hand(keys, sizes, manual, film_cm * 10, length_cm * 10) if manual
+              else sheet.pack(sizes, film_cm * 10, gap_mm, length_cm * 10))
+    return keys, sizes, sheets
 
 
-def quote(items, film_cm, length_cm, gap_mm, price, margin, extra=0):
-    _, sizes, sheets = _plan(items, film_cm, length_cm, gap_mm)
+def quote(items, film_cm, length_cm, gap_mm, price, margin, extra=0, manual=None):
+    keys, sizes, sheets = _plan(items, film_cm, length_cm, gap_mm, manual)
     total, each, sale = sheet.costs(sheets, sizes, price, margin, extra)
     rows, index = [], 0
     for item in items:
@@ -386,7 +476,10 @@ def quote(items, film_cm, length_cm, gap_mm, price, margin, extra=0):
                          'cost': each[index], 'unit': each[index] + extra, 'sale': sale[index]})
             index += int(item['copies'])
     pages = [{'length_cm': page['length'] / 10,
-              'used': min(100, 100 * sum(w * h for _, _, _, w, h, _ in page['items']) / (film_cm * 10 * page['length']))}
+              'used': min(100, 100 * sum(w * h for _, _, _, w, h, _ in page['items']) / (film_cm * 10 * page['length'])),
+             'pieces': [{'key': keys[index], 'x': x, 'y': y, 'w': w, 'h': h, 'turned': turned}
+                        for index, x, y, w, h, turned in page['items']],
+             'crowded': _crowded(page['items'])}
              for page in sheets]
     return {'sheets': len(sheets), 'meters': sum(s['length'] for s in sheets) / 1000,
             'total': total, 'order': total + extra * len(sizes), 'rows': rows, 'pages': pages}
@@ -405,14 +498,8 @@ class _Pictures:
         return self.last[1]
 
 
-def sheet_png(items, film_cm, length_cm, gap_mm, number, mirror):
-    keys, _, sheets = _plan(items, film_cm, length_cm, gap_mm)
+def sheet_png(items, film_cm, length_cm, gap_mm, number, mirror, manual=None):
+    keys, _, sheets = _plan(items, film_cm, length_cm, gap_mm, manual)
+    if _crowded(sheets[number]['items']):
+        raise ValueError(f'Hay diseños montados en la hoja {number + 1}. Sepáralos antes de descargar.')
     return _png(sheet.render(sheets[number], _Pictures(keys), film_cm * 10, mirror), sheet.DPI)
-
-
-def sheet_preview(items, film_cm, length_cm, gap_mm, number, mirror):
-    """The same sheet, small."""
-    keys, _, sheets = _plan(items, film_cm, length_cm, gap_mm)
-    dpi = PREVIEW_WIDTH / (film_cm / 2.54)
-    thumbs = [_state['designs'][key]['thumb'] for key in keys]
-    return _png(sheet.render(sheets[number], thumbs, film_cm * 10, mirror, dpi))

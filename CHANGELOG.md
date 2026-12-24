@@ -1,5 +1,12 @@
 # Changelog — Espadan DTF Studio Pro Edition
 
+## Varios artes y hoja a mano
+
+- "Varios artes con estos ajustes": hasta 20 de una vez, a un ZIP o directo a la hoja. Avisa cuáles conviene revisar.
+- En la hoja se arrastran y giran las estampas (también con las flechas y la tecla R). Las montadas salen en rojo y no dejan descargar.
+- "Volver al acomodo automático" deshace lo movido a mano.
+- Topes para que no se congele: 300 estampas por pedido, imágenes de hasta 80 megapíxeles y medidas de hoja dentro de rango.
+
 ## Comodidades del día a día
 
 - "Ver en camiseta": el diseño puesto sobre una camiseta del color elegido, a escala por talla.

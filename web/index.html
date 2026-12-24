@@ -241,6 +241,13 @@
         <button id="tiff" disabled>Descargar en TIFF</button>
         <button id="to-sheet" disabled>Enviar a la hoja de film</button>
       </div>
+      <div class="batch">
+        <h3>Varios artes con estos ajustes</h3>
+        <p class="hint">Elige hasta 20 de una vez: salen con el mismo estilo, tela, ancho y borde. El recorte y las zonas no se repiten.</p>
+        <label class="file">Descargarlos en un ZIP<input id="batch-zip" type="file" accept="image/*" multiple disabled></label>
+        <label class="file">Mandarlos a la hoja de film<input id="batch-sheet" type="file" accept="image/*" multiple disabled></label>
+        <p id="batch-note" role="status" hidden></p>
+      </div>
       <div class="row undo">
         <button type="button" id="undo" disabled title="Ctrl + Z">↶ Deshacer</button>
         <button type="button" id="redo" disabled title="Ctrl + Y">↷ Rehacer</button>
@@ -293,6 +300,10 @@
     </div>
     <label class="check"><input id="mirror" type="checkbox"> Exportar en espejo (solo si la maquila lo pide)</label>
     <div id="summary" aria-live="polite"></div>
+    <div id="arrange" hidden>
+      <p class="hint">Arrastra una estampa para moverla. Tócala y usa "Girar" para acostarla o pararla. La línea punteada marca hasta dónde se imprime.</p>
+      <div class="row"><button type="button" id="turn" disabled>⟳ Girar la elegida</button><button type="button" id="auto" disabled>Volver al acomodo automático</button></div>
+    </div>
     <div id="pages" class="pages-view"></div>
     <div class="actions"><button id="sheets" class="primary" disabled>Descargar hojas</button><button type="button" id="sheet-clear" disabled>Vaciar la hoja</button></div>
   </section>

@@ -80,13 +80,6 @@ class Screen(unittest.TestCase):
         self.assertLessEqual(pages[0]['used'], 100)
         self.assertGreater(pages[0]['length_cm'], 0)
 
-    def test_preview_is_small_and_has_the_shape_of_the_sheet(self):
-        page = web_bridge.quote(self.items, 58, 100, 5, 0, 0)['pages'][0]
-        picture = Image.open(io.BytesIO(web_bridge.sheet_preview(self.items, 58, 100, 5, 0, False)))
-        self.assertLessEqual(picture.width, 800)
-        self.assertAlmostEqual(picture.height / picture.width, page['length_cm'] / 58, delta=.02)
-        self.assertEqual(picture.getpixel((10, 10))[3], 255)
-
     def test_full_sheet_still_at_300_dpi(self):
         full = Image.open(io.BytesIO(web_bridge.sheet_png(self.items, 58, 100, 5, 0, False)))
         self.assertEqual(full.width, 6850)
