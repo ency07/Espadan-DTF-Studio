@@ -1,4 +1,8 @@
-# Changelog — Espadan DTF Studio Pro Edition
+# Changelog — Gedox DTF Studio
+
+## Cambio de nombre a Gedox DTF Studio
+
+- Nombre, icono, archivos para instalar y abrir, y dirección web nuevos. Lo guardado en el programa del PC se conserva.
 
 ## Sin internet, celular, manual y pruebas automáticas
 

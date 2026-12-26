@@ -1,4 +1,4 @@
-# Plan por fases — Mejoras de Espadan DTF Studio (inspiradas en DTPrep)
+# Plan por fases — Mejoras de Gedox DTF Studio (inspiradas en DTPrep)
 
 > Objetivo: mejorar el clon de Espadan (E:\Espadan-DTF-Studio) añadiendo features que DTPrep ofrece, implementadas de forma propia (no copiar código ni marca de DTPrep, comercial).
 > Base: Espadan v0.005 (commit actual del clon). Branch de trabajo: `mejoras-dtprep` (no tocar `main`).

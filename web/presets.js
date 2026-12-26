@@ -47,6 +47,6 @@ export function fromFile(text) {
   let data;
   try { data = JSON.parse(text); } catch { data = null; }
   const list = data?.format === 'espadan-mis-preajustes' ? clean(data.presets) : [];
-  if (!list.length) throw new Error('Ese archivo no trae preajustes de Espadan.');
+  if (!list.length) throw new Error('Ese archivo no trae preajustes de Gedox DTF Studio.');
   return list;
 }

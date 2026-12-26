@@ -1,5 +1,5 @@
 # ==========================================
-# Espadan DTF Studio - Theme & Style Library
+# Gedox DTF Studio - Theme & Style Library
 # ==========================================
 
 # --- 1. Global Window Styles ---
@@ -66,11 +66,6 @@ BTN_GITHUB = """
     QPushButton:hover { background-color: #666666; }
 """
 
-BTN_PAYPAL = """
-    QPushButton { background-color: #ffc439; color: black; padding: 8px; border-radius: 4px; font-weight: bold; }
-    QPushButton:hover { background-color: #ffaa00; }
-"""
-
 BTN_CUSTOM_SHAPE = "background-color: #8e44ad;"
 BTN_EXPORT = "background-color: #00ca8b; color: black; font-size: 15px;"
 BTN_ABOUT = "background-color: #333; color: #ccc; margin-top: 5px;"
@@ -83,10 +78,9 @@ COMBO_BOX = "background-color: #1e1e1e; padding: 5px;"
 
 # --- 4. HTML Templates ---
 ABOUT_HTML_CONTENT = (
-    "<h2 style='color: #00ca8b; margin-bottom: 5px; text-align: center;'>Espadan DTF Studio Pro Edition</h2>"
+    "<h2 style='color: #00ca8b; margin-bottom: 5px; text-align: center;'>Gedox DTF Studio</h2>"
     "<p style='text-align: center; color: #ccc;'>"
     "A professional halftone generator tailored for DTF printing.<br>"
-    "Developed by <b>Iman Shirani (Espadan LLC)</b>.<br><br>"
-    "Support this project or follow the development:"
+    "Basado en el trabajo de <b>Iman Shirani</b> (licencia MIT)."
     "</p>"
 )

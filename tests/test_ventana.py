@@ -77,7 +77,7 @@ class Ventana(unittest.TestCase):
     def test_errors_arrive_in_plain_words(self):
         status, reply = self.call('load_preset', data=b'{}')
         self.assertEqual(status, 400)
-        self.assertEqual(reply['error'], 'Ese archivo no es una configuración de Espadan.')
+        self.assertEqual(reply['error'], 'Ese archivo no es una configuración de Gedox DTF Studio.')
 
     def test_other_pages_cannot_use_the_engine(self):
         self.assertEqual(self.call('spec', headers={})[0], 403)
@@ -111,13 +111,13 @@ class SinVentanaNegra(unittest.TestCase):
     def test_downloaders_learn_about_the_web_version(self):
         for name in ('README.md', 'instalar.ps1'):
             text = (desktop_web.ROOT / name).read_text(encoding='utf-8')
-            self.assertIn('https://espadan-dtf-studio.vercel.app', text, name)
+            self.assertIn('https://gedox-dtf-studio.vercel.app', text, name)
 
     def test_installer_covers_a_new_computer(self):
         script = (desktop_web.ROOT / 'instalar.ps1').read_text(encoding='ascii')
-        for name in ('desktop_web.py', 'espadan.ico', 'pythonw.exe', 'requirements.txt', 'Python.Python.3.12'):
+        for name in ('desktop_web.py', 'gedox.ico', 'pythonw.exe', 'requirements.txt', 'Python.Python.3.12'):
             self.assertIn(name, script)
-        self.assertEqual(Image.open(desktop_web.ROOT / 'espadan.ico').format, 'ICO')
+        self.assertEqual(Image.open(desktop_web.ROOT / 'gedox.ico').format, 'ICO')
         self.assertIn('pywebview', (desktop_web.ROOT / 'requirements.txt').read_text())
 
 
@@ -128,22 +128,22 @@ class AccesosEIcono(unittest.TestCase):
         return (desktop_web.ROOT / name).read_text(encoding='utf-8')
 
     def test_run_launcher_opens_the_new_window(self):
-        bat = self.read('Ejecutar Espadan.bat')
+        bat = self.read('Ejecutar Gedox.bat')
         self.assertIn('desktop_web.py', bat)
-        self.assertIn('Instalar Espadan.bat', bat)
+        self.assertIn('Instalar Gedox.bat', bat)
         self.assertNotIn('main.py', bat)
 
     def test_icon_has_every_windows_size(self):
-        with Image.open(desktop_web.ROOT / 'espadan.ico') as icon:
+        with Image.open(desktop_web.ROOT / 'gedox.ico') as icon:
             self.assertGreaterEqual(icon.info['sizes'], {(n, n) for n in (16, 24, 32, 48, 64, 128, 256)})
 
     def test_window_uses_the_icon(self):
-        self.assertIn("icon=str(ROOT / 'espadan.ico')", self.read('desktop_web.py'))
+        self.assertIn("icon=str(ROOT / 'gedox.ico')", self.read('desktop_web.py'))
 
     def test_web_uses_the_same_icon(self):
         page = self.read('web/index.html')
         self.assertIn('href="icon.png"', page)
-        with Image.open(desktop_web.ROOT / 'web' / 'icon.png') as png, Image.open(desktop_web.ROOT / 'espadan.ico') as ico:
+        with Image.open(desktop_web.ROOT / 'web' / 'icon.png') as png, Image.open(desktop_web.ROOT / 'gedox.ico') as ico:
             self.assertEqual(png.convert('RGBA').getpixel((60, 128)), ico.convert('RGBA').getpixel((60, 128)))
 
     def test_readme_does_not_offer_the_old_program(self):

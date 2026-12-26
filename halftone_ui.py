@@ -64,7 +64,7 @@ class StudioComboBox(QComboBox):
 class AboutDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setWindowTitle(f'About Espadan DTF Studio - Pro Edition - {VERSION}')
+        self.setWindowTitle(f'About Gedox DTF Studio - Pro Edition - {VERSION}')
         self.setFixedSize(460, 250)
         self.setStyleSheet(style.MAIN_WINDOW)
         layout = QVBoxLayout(self)
@@ -75,13 +75,8 @@ class AboutDialog(QDialog):
         self.btn_github = QPushButton('GitHub')
         self.btn_github.setStyleSheet(style.BTN_GITHUB)
         self.btn_github.clicked.connect(lambda: QDesktopServices.openUrl(
-            QUrl('https://github.com/imanshirani/Espadan-DTF-Studio')))
-        self.btn_paypal = QPushButton('Donate (PayPal)')
-        self.btn_paypal.setStyleSheet(style.BTN_PAYPAL)
-        self.btn_paypal.clicked.connect(lambda: QDesktopServices.openUrl(
-            QUrl('https://www.paypal.com/donate/?hosted_button_id=LAMNRY6DDWDC4')))
+            QUrl('https://github.com/ency07/Gedox-DTF-Studio')))
         row.addWidget(self.btn_github)
-        row.addWidget(self.btn_paypal)
         layout.addLayout(row)
 
 
@@ -162,7 +157,7 @@ class ZoomableView(QGraphicsView):
 class HalftoneUI(QWidget):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle(f'Espadan DTF Studio - Pro Edition - {VERSION}')
+        self.setWindowTitle(f'Gedox DTF Studio - Pro Edition - {VERSION}')
         self.resize(1280, 900)
         self.setMinimumSize(950, 650)
         self.setStyleSheet(style.MAIN_WINDOW)
@@ -239,7 +234,7 @@ class HalftoneUI(QWidget):
         root.setSpacing(16)
         header = QHBoxLayout()
         brand = QVBoxLayout()
-        title = QLabel('ESPADAN  /  DTF STUDIO')
+        title = QLabel('GEDOX  /  DTF STUDIO')
         title.setObjectName('brand')
         brand.addWidget(title)
         brand.addWidget(self.note('Menos tinta. Más detalle.'))

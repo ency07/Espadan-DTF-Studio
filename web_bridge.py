@@ -263,7 +263,7 @@ def save_preset(options):
 def load_preset(data):
     document = json.loads(bytes(data).decode('utf-8'))
     if not isinstance(document, dict) or document.get('format') != 'espadan-dtf-preset' or document.get('version') != 1:
-        raise ValueError('Ese archivo no es una configuración de Espadan.')
+        raise ValueError('Ese archivo no es una configuración de Gedox DTF Studio.')
     settings = presets.validate(document.get('settings'))
     settings.pop('custom_mask_path')
     settings.pop('wear_texture_path')

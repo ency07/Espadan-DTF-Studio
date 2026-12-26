@@ -4,7 +4,7 @@
 @font-face { font-family:'Space Grotesk'; font-weight:600; font-display:swap; src:url(fonts/space-grotesk-600.woff2) format('woff2'); }
 @font-face { font-family:'Space Grotesk'; font-weight:700; font-display:swap; src:url(fonts/space-grotesk-700.woff2) format('woff2'); }
 @font-face { font-family:'Space Mono'; font-weight:400; font-display:swap; src:url(fonts/space-mono-400.woff2) format('woff2'); }
-/* Espadan DTF Pressroom: warm paper (light) and its night counterpart (dark). */
+/* Gedox DTF Pressroom: warm paper (light) and its night counterpart (dark). */
 :root { color-scheme:light; --bg:#FBF9F4; --card:#FFFFFF; --soft:#F5F3EE; --line:#C1C8C5; --text:#1B1C19; --dim:#414846;
   --primary:#032521; --on-primary:#FFFFFF; --accent:#A73918; --ok:#1B6B46; --warn:#9A3412; --warn-bg:#FFEDE4; --bad:#BA1A1A; }
 :root[data-theme=dark] { color-scheme:dark; --bg:#121412; --card:#1B1C19; --soft:#242622; --line:#414846; --text:#F2F1EC; --dim:#C1C8C5;

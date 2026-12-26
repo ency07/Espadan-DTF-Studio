@@ -1,4 +1,4 @@
-# Comparativa de herramientas DTF prepress — DTPrep vs Espadan DTF Studio
+# Comparativa de herramientas DTF prepress — DTPrep vs Gedox DTF Studio
 
 > Generado para planificar mejoras. Fuentes: lightningplugins.com/dtprep, dtprep.com, repo imanshirani/Espadan-DTF-Studio (clon en E:\Espadan-DTF-Studio), análisis previo analisis-dtf-prepress.html.
 > Regla de licencia: no copiar código ni marca de DTPrep (comercial). Las mejoras se implementan de forma propia/inspirada.
@@ -35,7 +35,7 @@
 
 ---
 
-## 2. Espadan DTF Studio — open source (clonado en E:\Espadan-DTF-Studio)
+## 2. Gedox DTF Studio — open source (clonado en E:\Espadan-DTF-Studio)
 
 ### Hace
 - Alpha channel halftoning (halftonea solo áreas semi-transparentes; preserva colores sólidos)

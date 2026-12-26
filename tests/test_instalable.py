@@ -51,7 +51,7 @@ class Installable(unittest.TestCase):
 
     def test_nothing_else_comes_from_outside(self):
         for name in ('index.html', 'style.css'):
-            self.assertNotRegex(read(name), r'(src|href)="https?://(?!espadan)|url\(["\']?https?:')
+            self.assertNotRegex(read(name), r'(src|href)="https?://(?!gedox)|url\(["\']?https?:')
 
     def test_the_desktop_window_keeps_no_offline_copy(self):
         server = desktop_web.make_server(0)

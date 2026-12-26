@@ -104,26 +104,37 @@ def make_server(port=PORT):
         return Server(('127.0.0.1', 0), Handler)
 
 
+def profile_folder(home):
+    """Where the window keeps presets and theme. Moves over what the old name saved."""
+    new, old = home / '.gedox-ventana', home / '.espadan-ventana'
+    if old.is_dir() and not new.exists():
+        try:
+            old.rename(new)
+        except OSError:  # open in another window: keep using it
+            return old
+    return new
+
+
 def main():
     import webview
     if sys.platform == 'win32':  # own taskbar button and icon, not Python's
         import ctypes
-        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('Espadan.DTFStudio')
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('Gedox.DTFStudio')
     server = make_server()
     threading.Thread(target=server.serve_forever, daemon=True).start()
     webview.settings['ALLOW_DOWNLOADS'] = True  # each download asks where to save
-    webview.create_window('Espadan DTF Studio', f'http://127.0.0.1:{server.server_address[1]}/',
+    webview.create_window('Gedox DTF Studio', f'http://127.0.0.1:{server.server_address[1]}/',
                           width=1280, height=860, min_size=(900, 640))
     # Keep theme and saved presets between sessions.
-    webview.start(private_mode=False, storage_path=str(Path.home() / '.espadan-ventana'),
-                  icon=str(ROOT / 'espadan.ico'))
+    webview.start(private_mode=False, storage_path=str(profile_folder(Path.home())),
+                  icon=str(ROOT / 'gedox.ico'))
     server.shutdown()
 
 
 def tell(message):
     if sys.platform == 'win32':
         import ctypes
-        ctypes.windll.user32.MessageBoxW(None, message, 'Espadan DTF Studio', 0x10)
+        ctypes.windll.user32.MessageBoxW(None, message, 'Gedox DTF Studio', 0x10)
 
 
 def run(start, notify, log):
@@ -136,7 +147,7 @@ def run(start, notify, log):
 
 
 if __name__ == '__main__':
-    log = ROOT / 'espadan-error.log'
+    log = ROOT / 'gedox-error.log'
     if sys.stderr is None:  # pythonw: nowhere to write
-        sys.stdout = sys.stderr = open(ROOT / 'espadan-ventana.log', 'w', encoding='utf-8')
+        sys.stdout = sys.stderr = open(ROOT / 'gedox-ventana.log', 'w', encoding='utf-8')
     run(main, tell, log)

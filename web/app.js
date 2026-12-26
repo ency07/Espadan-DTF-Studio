@@ -722,7 +722,7 @@ $('tiff').onclick = () => reviewed('Generando el TIFF… puede tardar.', async (
   download(await call('render', [options(), true, false, true]), named('imprimir', 'tif'), 'image/tiff');
 });
 $('strip').onclick = () => run('Armando la tira de prueba…', async () => {
-  download(await call('test_strip'), 'tira_de_prueba_espadan.png');
+  download(await call('test_strip'), 'tira_de_prueba_gedox.png');
 });
 
 $('vector').onclick = () => withCut('Preparando para Vector Magic…', async () => {
@@ -841,7 +841,7 @@ async function batch(input, toSheet) {
     if (done.length) {
       const data = await new Blob(done.map(item => item.blob)).arrayBuffer();
       download(await call('zip_files', [done.map(item => item.name), done.map(item => item.blob.size)], data),
-        'espadan_varios.zip', 'application/zip');
+        'gedox_varios.zip', 'application/zip');
     }
     if (toSheet && ready) { drawList(); drawSheets(); }
     const first = !ready ? 'No salió ningún arte.'
@@ -1420,7 +1420,7 @@ $('preset-save').onclick = () => {
 };
 $('preset-export').onclick = () => {
   if (!mine.length) return status('Primero guarda al menos un preajuste.', 'error');
-  download(toFile(mine), 'mis_preajustes_espadan.json', 'application/json');
+  download(toFile(mine), 'mis_preajustes_gedox.json', 'application/json');
 };
 $('preset-import').onchange = async () => {
   const file = $('preset-import').files[0];

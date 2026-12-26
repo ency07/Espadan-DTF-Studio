@@ -75,7 +75,7 @@ def test_strip(color=(235, 120, 30)):
     def text(x, y, words, size_mm=3.2):
         draw.text((px(x), px(y)), words, fill=ink, font=ImageFont.load_default(size=px(size_mm)))
 
-    text(2, 1, 'Espadan - tira de prueba (imprimir al 100 %, sin reescalar)', 5)
+    text(2, 1, 'Gedox - tira de prueba (imprimir al 100 %, sin reescalar)', 5)
 
     def wedge(x, y, name, shape, lpi):
         text(x, y, name)

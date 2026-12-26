@@ -97,7 +97,7 @@ def load(path):
         raise ValueError('Preset file is too large.')
     document = json.loads(Path(path).read_text(encoding='utf-8'))
     if not isinstance(document, dict) or document.get('format') != 'espadan-dtf-preset' or document.get('version') != 1:
-        raise ValueError('This is not a supported Espadan preset.')
+        raise ValueError('This is not a supported Gedox DTF Studio preset.')
     return validate(document.get('settings'))
 
 

@@ -1,6 +1,6 @@
-# Gets Espadan ready on any Windows PC. Safe to run again: it repairs what is missing.
+# Gets Gedox DTF Studio ready on any Windows PC. Safe to run again: it repairs what is missing.
 $ErrorActionPreference = 'Stop'
-trap { Write-Host $_; Write-Host 'Mientras tanto puedes usar la web: https://espadan-dtf-studio.vercel.app'; exit 1 }
+trap { Write-Host $_; Write-Host 'Mientras tanto puedes usar la web: https://gedox-dtf-studio.vercel.app'; exit 1 }
 $here = $PSScriptRoot
 Set-Location $here
 
@@ -55,12 +55,14 @@ if (-not $installed) {
 
 Write-Host '4 de 4: creando el icono en el escritorio...'
 $desktop = [Environment]::GetFolderPath('Desktop')
-$link = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $desktop 'Espadan DTF Studio.lnk'))
+$old = Join-Path $desktop 'Espadan DTF Studio.lnk'  # the name it had before
+if (Test-Path $old) { Remove-Item $old }
+$link = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $desktop 'Gedox DTF Studio.lnk'))
 $link.TargetPath = Join-Path $here 'dtf_env\Scripts\pythonw.exe'
 $link.Arguments = '"' + (Join-Path $here 'desktop_web.py') + '"'
 $link.WorkingDirectory = $here
-$link.IconLocation = Join-Path $here 'espadan.ico'
+$link.IconLocation = Join-Path $here 'gedox.ico'
 $link.Save()
 try { ie4uinit.exe -show } catch {}  # Windows keeps old icons in memory
-Write-Host 'Listo: abre "Espadan DTF Studio" desde el escritorio.'
-Write-Host 'Tambien puedes usarlo sin instalar nada: https://espadan-dtf-studio.vercel.app'
+Write-Host 'Listo: abre "Gedox DTF Studio" desde el escritorio.'
+Write-Host 'Tambien puedes usarlo sin instalar nada: https://gedox-dtf-studio.vercel.app'

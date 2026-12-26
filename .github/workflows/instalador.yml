@@ -1,7 +1,7 @@
 name: Instalador en Windows
 on:
   push:
-    paths: ['instalar.ps1', 'Instalar Espadan.bat', 'Ejecutar Espadan.bat', 'espadan.ico', 'requirements.txt', 'desktop_web.py', '.github/workflows/instalador.yml']
+    paths: ['instalar.ps1', 'Instalar Gedox.bat', 'Ejecutar Gedox.bat', 'gedox.ico', 'requirements.txt', 'desktop_web.py', '.github/workflows/instalador.yml']
 jobs:
   instalar:
     runs-on: windows-latest
@@ -9,15 +9,15 @@ jobs:
       - uses: actions/checkout@v4
       - name: Instalar como en un PC nuevo
         shell: cmd
-        run: call "Instalar Espadan.bat"
+        run: call "Instalar Gedox.bat"
       - name: Probar la ventana local
         shell: cmd
         run: dtf_env\Scripts\python.exe -m unittest tests.test_ventana -v
       - name: Abrir la ventana como la abre el usuario
         shell: powershell
         run: |
-          cmd /c '"Ejecutar Espadan.bat"'
+          cmd /c '"Ejecutar Gedox.bat"'
           Start-Sleep 20
-          if (Test-Path espadan-error.log) { Get-Content espadan-error.log; exit 1 }
+          if (Test-Path gedox-error.log) { Get-Content gedox-error.log; exit 1 }
           if (-not (Get-Process pythonw -ErrorAction SilentlyContinue)) { Write-Host "La ventana no quedo abierta"; exit 1 }
           Stop-Process -Name pythonw
