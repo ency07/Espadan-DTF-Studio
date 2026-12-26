@@ -18,6 +18,7 @@ import sys
 import tempfile
 import threading
 
+import numpy as np
 from PIL import Image, ImageDraw
 from playwright.sync_api import sync_playwright
 
@@ -90,6 +91,8 @@ def download(page):
     with page.expect_download(timeout=READY) as expected:
         page.click('#print')
         page.wait_for_timeout(2500)
+        page.wait_for_function("!document.getElementById('review').hidden || !document.getElementById('print').disabled",
+                               timeout=READY)
         if page.is_visible('#review'):
             page.click('#review-go')
     return expected.value
@@ -110,6 +113,62 @@ def computer(browser, url):
     file = download(page)
     with Image.open(file.path()) as result:
         check('descarga un PNG de 28 cm a 300 DPI', abs(result.width - 3307) <= 2, f'{result.size}')
+    check('sin errores', not errors, str(errors))
+    context.close()
+
+
+def ring_art():
+    """A black ring on white paper, its inside white too: a background with a hole, smooth edges."""
+    big = Image.new('RGB', (1800, 1800), (250, 250, 250))
+    draw = ImageDraw.Draw(big)
+    draw.ellipse((300, 300, 1500, 1500), fill='black')
+    draw.ellipse((650, 650, 1150, 1150), fill=(250, 250, 250))
+    data = io.BytesIO()
+    big.resize((900, 900), Image.Resampling.LANCZOS).save(data, 'PNG')
+    return {'name': 'aro.png', 'mimeType': 'image/png', 'buffer': data.getvalue()}
+
+
+def background_removal(browser, url):
+    print('Quitar el fondo sin dejar orilla')
+    context = browser.new_context(viewport={'width': 1280, 'height': 800}, accept_downloads=True,
+                                  service_workers='block')
+    page = context.new_page()
+    errors = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    page.goto(url)
+    ready(page)
+    page.click('#guide-ok')
+    page.set_input_files('#art', ring_art())
+    idle(page)
+    page.evaluate("""const fabric = document.getElementById('fabric');  // the ring is black: it has to stay
+                     fabric.value = 'No quitar ningún color'; fabric.dispatchEvent(new Event('change'))""")
+    idle(page)
+    page.evaluate("document.getElementById('remove-bg').click()")
+    idle(page)
+    check('avisa que quedó un hueco', not page.evaluate("document.getElementById('holes').hidden"))
+    page.evaluate("document.getElementById('holes').click()")
+    page.wait_for_function("document.body.classList.contains('editing')", timeout=READY)
+    page.wait_for_timeout(500)
+    help_text = page.text_content('#tool-help')
+    check('el hueco queda marcado para revisarlo', 'rosado' in help_text, help_text)
+    page.evaluate("document.getElementById('cut-remove').click()")
+    page.evaluate("document.getElementById('cut-done').click()")
+    idle(page)
+    page.evaluate("document.getElementById('zoom').click()")
+    idle(page)
+    wide = page.evaluate("document.getElementById('preview').naturalWidth")
+    shown = page.evaluate("parseFloat(document.getElementById('preview').style.width)")
+    check('"Ver de cerca" usa la calidad de impresión', abs(wide - 3307) <= 2 and abs(shown - wide / 2) <= 1,
+          f'{wide} px, mostrada en {shown}')
+    file = download(page)
+    with Image.open(file.path()) as result:
+        pixels = np.asarray(result.convert('RGBA')).astype(int)
+    opaque = pixels[:, :, 3] > 0
+    pale = int((opaque & (pixels[:, :, :3].min(axis=2) > 150)).sum())
+    middle = pixels.shape[0] // 2, pixels.shape[1] // 2
+    check('el aro negro sigue ahí', int(opaque.sum()) > 3_000_000, f'{int(opaque.sum())} píxeles')
+    check('el hueco sale transparente', not opaque[middle])
+    check('no queda blanco pegado al dibujo', pale == 0, f'{pale} píxeles claros')
     check('sin errores', not errors, str(errors))
     context.close()
 
@@ -261,7 +320,8 @@ def main():
         build(site)
         server, url = serve(site)
         browser = playwright.chromium.launch()
-        for part in (functools.partial(computer, browser, url), functools.partial(phone, playwright, browser, url),
+        for part in (functools.partial(computer, browser, url), functools.partial(background_removal, browser, url),
+                     functools.partial(phone, playwright, browser, url),
                      functools.partial(offline, playwright, browser, url, server)):
             try:
                 part()

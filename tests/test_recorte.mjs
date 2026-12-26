@@ -1,7 +1,7 @@
 // node --test tests/test_recorte.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SEL, CUT, KEEP, wand, polygon, select, apply, deselect, brush, cutMask, History, background } from '../web/cut.js';
+import { SEL, CUT, KEEP, wand, polygon, select, apply, deselect, brush, cutMask, History, background, holes } from '../web/cut.js';
 
 // 6x4: left half white, right half black, one white pixel isolated on the right
 function art() {
@@ -78,4 +78,41 @@ test('sin un fondo claro de un color no se quita nada', () => {
 });
 test('si el fondo ya es transparente no hay nada que quitar', () => {
   assert.equal(background(new Uint8Array(8 * 8 * 4), 8, 8, 40), null);
+});
+
+// White paper (removed), a black ring with a white inside, and a cream square with a white shine.
+function ringAndShine() {
+  const w = 40, h = 20, rgba = new Uint8Array(w * h * 4).fill(255), flags = new Uint8Array(w * h);
+  const paint = (x0, y0, x1, y1, color) => {
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) rgba.set([...color, 255], (y * w + x) * 4);
+  };
+  paint(3, 3, 17, 17, [10, 10, 10]);
+  paint(7, 7, 13, 13, [255, 255, 255]);
+  paint(22, 3, 38, 17, [232, 214, 168]);
+  paint(28, 8, 32, 12, [255, 255, 255]);
+  const found = background(rgba, w, h, 30);
+  for (let p = 0; p < flags.length; p++) if (found[p]) flags[p] = CUT;
+  return { rgba, w, h, flags };
+}
+
+test('los huecos son el color del fondo encerrado por tinta oscura, no un brillo del dibujo', () => {
+  const { rgba, w, h, flags } = ringAndShine();
+  const { found, count: many } = holes(rgba, w, h, flags);
+  assert.equal(many, 1);
+  assert.equal(found.reduce((a, b) => a + b), 36);
+  assert.equal(found[10 * w + 10], 1);
+  assert.equal(found[10 * w + 30], 0);
+});
+
+test('un hueco con orilla suavizada también cuenta', () => {
+  const { rgba, w, h, flags } = ringAndShine();
+  for (let x = 7; x < 13; x++) for (const y of [7, 12]) rgba.set([150, 150, 150, 255], (y * w + x) * 4);
+  assert.equal(holes(rgba, w, h, flags).count, 1);
+});
+
+test('sin nada quitado no hay huecos, y lo conservado no se toca', () => {
+  const { rgba, w, h, flags } = ringAndShine();
+  assert.equal(holes(rgba, w, h, new Uint8Array(w * h)).count, 0);
+  for (let y = 7; y < 13; y++) for (let x = 7; x < 13; x++) flags[y * w + x] = KEEP;
+  assert.equal(holes(rgba, w, h, flags).count, 0);
 });

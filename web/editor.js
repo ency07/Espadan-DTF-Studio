@@ -1,5 +1,5 @@
 // The cut-out editor: draws the art on a canvas and turns pointer input into flags (see cut.js).
-import { SEL, CUT, KEEP, wand, polygon, select, apply, deselect, brush, cutMask, History, background } from './cut.js';
+import { SEL, CUT, KEEP, wand, polygon, select, apply, deselect, brush, cutMask, History, background, holes } from './cut.js';
 
 const $ = id => document.getElementById(id);
 const HELP = {
@@ -121,6 +121,14 @@ export function createEditor() {
     canvas.classList.toggle('moving', name === 'move');
   }
 
+  // Paper colour shut inside the drawing: only marked, because it may be an eye or a shine of the design.
+  function markHoles() {
+    const { found, count } = holes(art, width, height, flags);
+    if (!count) { $('tool-help').textContent = 'No encontré huecos encerrados del color del fondo.'; return; }
+    remember(); deselect(flags); select(flags, found, true); choose('wand'); setAdd(false); redraw();
+    $('tool-help').textContent = 'Los huecos quedaron en rosado. Toca (− Desmarcar) lo que sea del dibujo, como ojos, dientes, brillos, letras o sombras, y luego "Quitar lo marcado".';
+  }
+  $('cut-holes').onclick = markHoles;
   for (const button of document.querySelectorAll('button[data-tool]')) button.onclick = () => choose(button.dataset.tool);
   for (const button of document.querySelectorAll('[data-add]')) button.onclick = () => setAdd(button.dataset.add === '1');
   const act = change => () => { remember(); change(); redraw(); };
@@ -141,6 +149,8 @@ export function createEditor() {
 
   return {
     get loaded() { return Boolean(art); },
+    markHoles,
+    countHoles: () => holes(art, width, height, flags).count,
     /** pixels: {width, height, data} of the untouched art. */
     load(pixels) {
       ({ width, height } = pixels);

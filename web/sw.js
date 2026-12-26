@@ -11,7 +11,7 @@ const SHELL = [
   'icon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png',
   'fonts/instrument-sans-400.woff2', 'fonts/instrument-sans-600.woff2', 'fonts/instrument-sans-700.woff2',
   'fonts/space-grotesk-600.woff2', 'fonts/space-grotesk-700.woff2', 'fonts/space-mono-400.woff2',
-  'py/color_adjust.py', 'py/contour.py', 'py/recolor.py', 'py/edges.py', 'py/wear.py', 'py/halftone_library.py',
+  'py/color_adjust.py', 'py/contour.py', 'py/recolor.py', 'py/edges.py', 'py/wear.py', 'py/cut_clean.py', 'py/halftone_library.py',
   'py/halftone_core.py', 'py/presets.py', 'py/simple.py', 'py/vector_prep.py', 'py/sheet.py', 'py/texts.py',
   'py/previews.py', 'py/preflight.py', 'py/web_bridge.py',
 ];

@@ -375,6 +375,7 @@ function options() {
     contour_mm: Number($('contour_mm').value), contour_color: $('contour_color').value,
     zones: zones.map(({ shape, size }) => ({ shape, size })),
     ink_colors: inkSwaps.join(','),
+    clean_rim: $('clean-rim').checked,
   };
 }
 
@@ -410,11 +411,14 @@ function preview() {
   remember();
   const mine = ++version;
   clearTimeout(timer);
-  timer = setTimeout(() => run(art ? 'Preparando la vista previa…' : 'Aplicando…', async () => {
+  // Up close the preview is made with the print quality: what is seen is what gets printed.
+  const sharp = $('zoom').checked;
+  const message = !art ? 'Aplicando…' : sharp ? 'Preparando la vista en calidad real…' : 'Preparando la vista previa…';
+  timer = setTimeout(() => run(message, async () => {
     if (mine !== version) return;
     await sync();
     if (!art) return;
-    const png = await call('render', [options(), false, $('removed').checked]);
+    const png = await call('render', [options(), sharp, $('removed').checked]);
     if (mine !== version) return;
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     previewUrl = URL.createObjectURL(new Blob([png], { type: 'image/png' }));
@@ -439,7 +443,7 @@ async function openArt(file) {
     catch { throw new Error(`No se pudo abrir "${file.name}": el archivo está dañado o no es una imagen.`); }
     leaveEditor();
     editor.unload();
-    $('cut-info').textContent = '';
+    $('cut-info').textContent = ''; $('holes').hidden = true;
     zones = []; drawZones();
     forgetInks();
     cutPercent = 0;
@@ -483,7 +487,13 @@ $('width').onchange = () => {
 };
 for (const id of ['choke', 'removed']) $(id).onchange = preview;
 $('edge').onchange = () => { preview(); drawInks(); };
-$('zoom').onchange = () => $('stage').classList.toggle('zoom', $('zoom').checked);
+$('zoom').onchange = () => { $('stage').classList.toggle('zoom', $('zoom').checked); preview(); };
+// The print-quality picture has twice the pixels: shown at half, it is as big as before and sharp on phones.
+$('preview').onload = () => {
+  const image = $('preview');
+  image.style.width = $('zoom').checked && image.src === previewUrl ? image.naturalWidth / 2 + 'px' : '';
+};
+$('clean-rim').onchange = () => { preview(); drawSamples(); };
 $('on-shirt').onchange = $('shirt-size').onchange = () => drawMockup();
 $('compare').onchange = () => { if (art && previewUrl) show($('compare').checked ? originalUrl : previewUrl); };
 
@@ -528,7 +538,7 @@ function leaveEditor() {
   drawMockup();
 }
 
-$('edit-cut').onclick = () => run('Preparando el recorte…', async () => {
+const openEditor = () => run('Preparando el recorte…', async () => {
   if (!editor.loaded) editor.load(await call('editor_pixels'));
   editing = true;
   document.body.classList.add('editing');
@@ -540,6 +550,8 @@ $('edit-cut').onclick = () => run('Preparando el recorte…', async () => {
   editor.show();
   $('stage').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 });
+$('edit-cut').onclick = openEditor;
+$('holes').onclick = async () => { await openEditor(); editor.markHoles(); };
 
 $('remove-bg').onclick = async () => {
   let changed = false;
@@ -551,6 +563,7 @@ $('remove-bg').onclick = async () => {
     }
     changed = await commitCut();
     $('cut-info').textContent += ' Si borró de más: Editar recorte → Deshacer.';
+    if (!$('holes').hidden) $('cut-info').textContent += ' Quedaron huecos cerrados del color del fondo (dentro de letras o figuras).';
   });
   if (changed) { preview(); drawSamples(); drawFinishSamples(); drawWearSamples(); drawInks(); }
 };
@@ -627,6 +640,7 @@ async function commitCut() {
   if (artSaved) { artSaved.cut = { width: cut.width, height: cut.height, mask: cut.mask.slice(), percent: cut.percent }; keepArt(); }
   await call('set_cut', [cut.width, cut.height], cut.mask.buffer);
   cutPercent = cut.percent;
+  $('holes').hidden = !(cut.percent && editor.countHoles());
   summaries();
   $('cut-info').textContent = cut.percent ? `Recorte aplicado: se quitó el ${cut.percent.toFixed(0)}% de la imagen.` : '';
   return true;
@@ -1103,6 +1117,7 @@ function summaries() {
   text('1', art ? art.name : 'Sin arte');
   text('p', preset ? preset.name + (modified ? ' (modificado)' : '') : 'Ninguno');
   text('2', cutPercent ? `Quitado ${cutPercent.toFixed(0)}%` : 'Sin recorte');
+  $('clean-box').hidden = !cutPercent;
   text('3', $('fabric').value);
   text('4', style);
   text('5', [spec?.finishes.find(entry => entry[0] === finish)[1],
@@ -1450,7 +1465,7 @@ $('remove-art').onclick = () => {
   $('art').value = '';
   $('file-info').textContent = 'PNG o JPG. La imagen no sale de tu equipo.';
   $('quality').textContent = ''; $('quality').className = '';
-  $('cut-info').textContent = ''; $('head-info').textContent = 'Sin arte';
+  $('cut-info').textContent = ''; $('holes').hidden = true; $('head-info').textContent = 'Sin arte';
   $('compare').checked = false; $('done-box').hidden = true; $('remove-art').hidden = true;
   forgetInks();
   drawStyles(); drawFinishes(); buttons(); openStep('1'); summaries();
@@ -1540,6 +1555,7 @@ async function restoreWork() {
           editor.restore(saved.cut.mask);
           await call('set_cut', [saved.cut.width, saved.cut.height], saved.cut.mask.slice().buffer);
           cutPercent = saved.cut.percent;
+          $('holes').hidden = !editor.countHoles();
           $('cut-info').textContent = `Recorte recuperado: se quitó el ${cutPercent.toFixed(0)}% de la imagen.`;
         }
         for (const zone of saved.zones) {

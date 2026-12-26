@@ -1,5 +1,6 @@
 """Entry points for the browser version. Same engine as the desktop app, no Qt."""
 import contour
+import cut_clean
 import edges
 import recolor
 import io
@@ -24,7 +25,8 @@ EDITOR_SIDE = 2000  # the cut-out tools work on a copy no larger than this
 MASK_PATH = os.path.join(tempfile.gettempdir(), 'mi_forma.png')
 TEXTURE_PATH = os.path.join(tempfile.gettempdir(), 'mi_textura.png')
 SHAPE_PATH = os.path.join(tempfile.gettempdir(), 'mi_borde.png')
-_state = {'source': None, 'designs': {}, 'mask': None, 'texture': None, 'zones': [], 'shape': None}
+_state = {'source': None, 'designs': {}, 'mask': None, 'texture': None, 'zones': [], 'shape': None,
+          'cut_color': None}
 
 # The screen of each marked zone: angle per shape, lines per inch per size.
 ZONE_ANGLES = {'solid': 0, 'dot': 22, 'line': 45, 'square': 45, 'diamond': 45,
@@ -61,7 +63,7 @@ def _png(image, dpi=None):
 
 
 def open_art(data):
-    _state['zones'] = []
+    _state['zones'], _state['cut_color'] = [], None
     _state['source'] = _state['original'] = _load(data)
     return {'width': _state['source'].width, 'height': _state['source'].height}
 
@@ -113,14 +115,33 @@ def set_cut(width, height, data):
     original = _state['original']
     removed = Image.frombytes('L', (width, height), bytes(data))
     if not removed.getbbox():
-        _state['source'] = original
+        _state['source'], _state['cut_color'] = original, None
         return False
     if removed.size != original.size:
         removed = removed.resize(original.size, Image.Resampling.BILINEAR)
     result = original.copy()
     result.putalpha(ImageChops.multiply(original.getchannel('A'), ImageOps.invert(removed)))
-    _state['source'] = result
+    _state['source'], _state['cut_color'] = result, _background_color(original, removed)
     return True
+
+
+def _background_color(original, removed):
+    """The color of what was removed when it was a plain background, or None."""
+    pixels = np.asarray(original).reshape(-1, 4)[np.asarray(removed).ravel() >= 128]
+    pixels = pixels[::max(1, len(pixels) // 200_000)]
+    pixels = pixels[pixels[:, 3] > 0, :3].astype(np.int16)
+    if not len(pixels):
+        return None
+    color = np.median(pixels, axis=0).astype(np.int16)
+    alike = np.abs(pixels - color).max(axis=1) <= 40
+    return tuple(int(c) for c in color) if alike.mean() >= .7 else None
+
+
+def _cut_args(options):
+    """Asks the engine to leave no color of the removed background around the drawing."""
+    if _state['cut_color'] is None or not options.get('clean_rim', True):
+        return {}
+    return {'cut_color': _state['cut_color']}
 
 
 def config(options):
@@ -258,7 +279,7 @@ def thumbnails(options):
         chosen = dict(options, style=name, advanced={})
         args = render_args(config(chosen))
         args['custom_mask_path'] = None
-        piece = previews.sample(_state['source'], args, float(options['width_cm']))
+        piece = previews.sample(_state['source'], dict(args, **_cut_args(options)), float(options['width_cm']))
         result.append([name, _png(piece)])
     return result
 
@@ -317,8 +338,8 @@ def render(options, final, show_removed=False, tiff=False):
         args['output_dpi'] = dpi
         args['choke_px'] = min(args['choke_px'], 1)
         args['min_dot_px'] = min(args['min_dot_px'], 2)
-    result = H.process_image(_state['source'], **args, **zone_args(options))
-    if show_removed and not final:
+    result = H.process_image(_state['source'], **args, **_cut_args(options), **zone_args(options))
+    if show_removed:
         pad = contour.margin(args['contour_mm'], args['output_dpi'] / 25.4)
         inside = (result.width - 2 * pad, result.height - 2 * pad)
         before = Image.new('L', result.size)
@@ -337,15 +358,16 @@ def render(options, final, show_removed=False, tiff=False):
 
 def check(options):
     """Problems of the art at its printed size, plus a picture with them marked."""
-    problems, marked = preflight.check(_state['source'], dict(render_args(config(options)), **zone_args(options)))
+    problems, marked = preflight.check(_state['source'], dict(render_args(config(options)), **_cut_args(options),
+                                                          **zone_args(options)))
     return {'problems': problems, 'png': _png(marked) if problems else None}
 
 
 def other_art(options, data):
     """Another art with the same settings. The open art and its marks stay as they were."""
     image = _load(data)
-    kept = {key: _state.get(key) for key in ('source', 'original', 'zones')}
-    _state.update(source=image, original=image, zones=[])
+    kept = {key: _state.get(key) for key in ('source', 'original', 'zones', 'cut_color')}
+    _state.update(source=image, original=image, zones=[], cut_color=None)
     try:
         options = dict(options, zones=[], ink_colors='')  # marks and swapped inks belong to one art
         problems = check(options)['problems']
@@ -382,8 +404,11 @@ def original():
 def vector(options, shape):
     """Returns (png bytes, palette) for Vector Magic. shape is None for the clean version."""
     settings = config(options)
-    clean = vector_prep.clean(_state['source'], settings)
-    result = clean if shape is None else vector_prep.thick(_state['source'], settings, shape)
+    source = _state['source']
+    if _cut_args(options):
+        source = cut_clean.apply(source, _state['cut_color'])
+    clean = vector_prep.clean(source, settings)
+    result = clean if shape is None else vector_prep.thick(source, settings, shape)
     return _png(result), [list(entry) for entry in vector_prep.palette(clean)]
 
 

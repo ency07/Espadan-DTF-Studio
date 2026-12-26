@@ -2,6 +2,7 @@ import io
 
 import numpy as np
 import color_adjust
+import cut_clean
 import recolor
 import contour
 import edges
@@ -215,7 +216,7 @@ class HalftoneProcessor:
                       color_brightness=0, color_contrast=0, color_saturation=0, color_auto=False,
                       contour_mm=0, contour_color='#ffffff',
                       zones=None, edge_shape_path=None, color_mode='normal', ink_count=4, ink_colors='',
-                      duo_dark='#1b1b3a', duo_light='#f2e6c9'):
+                      duo_dark='#1b1b3a', duo_light='#f2e6c9', cut_color=None):
         """Create transparent print gaps; pattern size is in source pixels.
 
         Knockout fades colors near the garment color. Reduction lowers alpha
@@ -264,6 +265,7 @@ class HalftoneProcessor:
         if cancelled is not None and cancelled():
             raise InterruptedError('Render cancelled.')
         info = image.info.copy()
+        source_width = image.width
         if print_width_cm is not None:
             if output_dpi is None or not np.isfinite(print_width_cm) or print_width_cm <= 0:
                 raise ValueError('Set a positive print width and output DPI.')
@@ -274,6 +276,8 @@ class HalftoneProcessor:
             if width * height > 60_000_000:
                 raise ValueError('Output exceeds 60 million pixels. Reduce print size or DPI.')
             image = image.resize((width, height), Image.Resampling.LANCZOS)
+        if cut_color is not None:  # the color of a background that was removed
+            image = cut_clean.apply(image, cut_color, image.width / source_width)
         dpi = output_dpi or info.get('dpi', (300, 300))[0]
         if lpi is not None:
             if not np.isfinite(lpi) or not 1 <= lpi <= dpi / 3:

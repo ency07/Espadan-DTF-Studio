@@ -71,6 +71,57 @@ export function polygon(points, w, h) {
   return inside;
 }
 
+/** Paper-coloured areas shut inside dark ink (inside letters and loops): {found: 0/1 per pixel, count}.
+    The paper colour is read from what is already removed. A shine inside a light part of the art is not one. */
+export function holes(rgba, w, h, flags) {
+  const found = new Uint8Array(w * h);
+  const sample = [[], [], []];
+  for (let p = 0, seen = 0; p < flags.length; p++) {
+    if (flags[p] & CUT && rgba[p * 4 + 3] > 0 && seen++ % 7 === 0) for (let c = 0; c < 3; c++) sample[c].push(rgba[p * 4 + c]);
+  }
+  if (!sample[0].length) return { found, count: 0 };
+  const paper = sample.map(values => values.sort((a, b) => a - b)[values.length >> 1]);
+  const far = p => Math.max(...paper.map((value, c) => Math.abs(rgba[p * 4 + c] - value)));
+  const like = p => !(flags[p] & (CUT | KEEP)) && rgba[p * 4 + 3] > 0 && far(p) <= 32;
+  const part = new Int32Array(w * h);  // which area each pixel belongs to, 0 for none
+  const least = Math.max(4, Math.round(w * h / 40000));  // tiny bits are texture of the art, not holes
+  let count = 0;
+  for (let start = 0, label = 0; start < w * h; start++) {
+    if (part[start] || !like(start)) continue;
+    const area = [start];
+    part[start] = ++label;
+    for (let i = 0; i < area.length; i++) {
+      const p = area[i], x = p % w;
+      for (const q of [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, p - w, p + w]) {
+        if (q >= 0 && q < w * h && !part[q] && like(q)) { part[q] = label; area.push(q); }
+      }
+    }
+    if (area.length < least) continue;
+    // Around it: walk a few pixels out of every border pixel and see whether dark ink closes it.
+    let edges = 0, dark = 0, open = false;
+    for (const p of area) {
+      const x = p % w, y = (p - x) / w;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx, ny = y + dy;
+        if (nx >= 0 && nx < w && ny >= 0 && ny < h) {
+          if (part[ny * w + nx] === label) continue;
+          if (flags[ny * w + nx] & CUT) open = true;
+        }
+        edges++;
+        for (let step = 1; step <= 6; step++) {
+          const ax = x + dx * step, ay = y + dy * step;
+          if (ax < 0 || ax >= w || ay < 0 || ay >= h) break;
+          if (rgba[(ay * w + ax) * 4 + 3] > 0 && far(ay * w + ax) > 120) { dark++; break; }
+        }
+      }
+    }
+    if (open || dark < edges * 0.7) continue;
+    for (const p of area) found[p] = 1;
+    count++;
+  }
+  return { found, count };
+}
+
 export function select(flags, found, add) {
   for (let p = 0; p < flags.length; p++) if (found[p]) flags[p] = add ? flags[p] | SEL : flags[p] & ~SEL;
 }

@@ -71,7 +71,9 @@
       <button type="button" id="remove-bg" class="primary" disabled>Quitar fondo</button>
       <p class="hint">Un clic, para fondos de un solo color. Las manchas y otros fondos: Editar recorte.</p>
       <button type="button" id="edit-cut" disabled>Editar recorte</button>
+      <button type="button" id="holes" hidden>Revisar huecos</button>
       <p id="cut-info" class="hint"></p>
+      <label id="clean-box" class="check" hidden><input id="clean-rim" type="checkbox" checked> Limpiar la orilla (sin punticos del color del fondo)</label>
     </article>
     <article class="card step" data-step="3">
       <h2>3. ¿En qué camiseta?</h2>
@@ -208,6 +210,7 @@
         <button type="button" id="cut-remove" class="primary">Quitar lo marcado</button>
         <button type="button" id="cut-keep">Conservar</button>
         <button type="button" id="zone-use">Usar como zona de trama</button>
+        <button type="button" id="cut-holes">Marcar huecos</button>
         <button type="button" id="cut-deselect">Deseleccionar</button>
         <button type="button" id="cut-undo">Deshacer</button>
         <button type="button" id="cut-reset">Empezar de nuevo</button>
@@ -223,11 +226,11 @@
     <div id="view-toggles" class="row">
       <label class="check"><input id="compare" type="checkbox"> Ver original</label>
       <label class="check"><input id="removed" type="checkbox"> Marcar en rojo lo que se quita</label>
-      <label class="check"><input id="zoom" type="checkbox"> Ver de cerca</label>
+      <label class="check"><input id="zoom" type="checkbox"> Ver de cerca (calidad real)</label>
       <label class="check"><input id="on-shirt" type="checkbox"> Ver en camiseta</label>
       <label id="shirt-size-box" hidden>Talla <select id="shirt-size"><option>S</option><option selected>M</option><option>L</option><option>XL</option></select></label>
     </div>
-    <p class="hint">Vista rápida y aproximada. El archivo que descargas sale en alta calidad.</p>
+    <p class="hint">Vista rápida: aquí las orillas se ven más dentadas que impresas. Para verlas como salen, marca "Ver de cerca".</p>
   </section>
 
   <aside class="side" aria-label="Resumen y descarga">
