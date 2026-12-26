@@ -173,6 +173,89 @@ def background_removal(browser, url):
     context.close()
 
 
+def close_up(browser, url):
+    print('Acercar con Alt + rueda')
+    context = browser.new_context(viewport={'width': 1280, 'height': 800}, service_workers='block')
+    page = context.new_page()
+    errors = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    page.goto(url)
+    ready(page)
+    page.click('#guide-ok')
+    page.set_input_files('#art', sample_art())
+    idle(page)
+    page.evaluate("document.getElementById('zoom').click()")
+    idle(page)
+    page.locator('#stage').scroll_into_view_if_needed()
+    stage = page.locator('#stage').bounding_box()
+    x, y = stage['x'] + stage['width'] * 0.4, stage['y'] + stage['height'] * 0.4
+
+    def picture():
+        return page.evaluate("""() => { const b = document.getElementById('preview').getBoundingClientRect();
+            const s = document.getElementById('stage');
+            return {left: b.left, top: b.top, width: b.width, height: b.height,
+                    scroll: [s.scrollLeft, s.scrollTop], natural: document.getElementById('preview').naturalWidth} }""")
+
+    def under(box):
+        return (x - box['left']) / box['width'], (y - box['top']) / box['height']
+
+    def wheel(delta, times=1, alt=True):
+        page.mouse.move(x, y)
+        if alt:
+            page.keyboard.down('Alt')
+        for _ in range(times):
+            page.mouse.wheel(0, delta)
+            page.wait_for_timeout(60)
+        if alt:
+            page.keyboard.up('Alt')
+        page.wait_for_timeout(300)
+
+    before = picture()
+    wheel(-100, 2)
+    near = picture()
+    check('Alt + rueda acerca', near['width'] > before['width'] * 1.3, f"{before['width']} -> {near['width']}")
+    moved = max(abs(a - b) for a, b in zip(under(before), under(near)))
+    check('acerca hacia donde está el cursor', moved < 0.01, f'{under(before)} -> {under(near)}')
+    wheel(100, 1, alt=False)
+    check('la rueda sola no cambia el tamaño', abs(picture()['width'] - near['width']) < 1)
+
+    start = picture()['scroll']
+    page.mouse.move(x, y)
+    page.mouse.down()
+    page.mouse.move(x - 80, y - 60, steps=5)
+    page.mouse.up()
+    end = picture()['scroll']
+    check('arrastrar mueve la imagen', abs(end[0] - start[0] - 80) <= 2 and abs(end[1] - start[1] - 60) <= 2,
+          f'{start} -> {end}')
+    page.mouse.dblclick(x, y)
+    page.wait_for_timeout(300)
+    usual = picture()
+    check('doble clic vuelve al tamaño de siempre', abs(usual['width'] - usual['natural'] / 2) <= 1,
+          f"{usual['width']} de {usual['natural'] / 2}")
+    wheel(300, 8)
+    far = picture()
+    check('alejar llega hasta ver el arte completo',
+          far['width'] <= stage['width'] + 1 and far['height'] <= stage['height'] + 1
+          and max(far['width'] / stage['width'], far['height'] / stage['height']) > 0.95,
+          f"{far['width']}x{far['height']} en {stage['width']}x{stage['height']}")
+    wheel(-300, 10)
+    most = picture()
+    check('acercar tiene tope de 4 veces', abs(most['width'] - most['natural'] * 2) <= 2,
+          f"{most['width']} de {most['natural'] * 2}")
+
+    page.evaluate("document.getElementById('edit-cut').click()")
+    page.wait_for_function("document.body.classList.contains('editing')", timeout=READY)
+    page.wait_for_timeout(800)
+    page.locator('#stage').scroll_into_view_if_needed()
+    stage = page.locator('#stage').bounding_box()
+    x, y = stage['x'] + stage['width'] * 0.5, stage['y'] + stage['height'] * 0.5
+    wheel(-100, 3)
+    shown = page.text_content('#zoom-value')
+    check('en la varita Alt + rueda también acerca', int(shown.rstrip('%')) > 150, shown)
+    check('sin errores', not errors, str(errors))
+    context.close()
+
+
 def phone(playwright, browser, url):
     print('En celular (con el dedo)')
     device = dict(playwright.devices['iPhone 13'])
@@ -321,6 +404,7 @@ def main():
         server, url = serve(site)
         browser = playwright.chromium.launch()
         for part in (functools.partial(computer, browser, url), functools.partial(background_removal, browser, url),
+                     functools.partial(close_up, browser, url),
                      functools.partial(phone, playwright, browser, url),
                      functools.partial(offline, playwright, browser, url, server)):
             try:

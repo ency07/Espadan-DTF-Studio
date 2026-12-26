@@ -1,4 +1,5 @@
 import { createEditor } from './editor.js';
+import { wheelFactor, clamp, smallest, zoomAt, PREVIEW_MAX } from './zoom.js';
 import * as textures from './textures.js';
 import * as project from './project.js';
 import { createHistory } from './history.js';
@@ -449,6 +450,7 @@ async function openArt(file) {
     cutPercent = 0;
     $('alert').hidden = true;
     art = opened;
+    closeness = 1;
     past.clear();
     if (!restoring) { artSaved = { name: file.name, file, zones: [] }; keepArt(); }
     art.name = file.name.replace(/\.[^.]+$/, '');
@@ -487,11 +489,68 @@ $('width').onchange = () => {
 };
 for (const id of ['choke', 'removed']) $(id).onchange = preview;
 $('edge').onchange = () => { preview(); drawInks(); };
-$('zoom').onchange = () => { $('stage').classList.toggle('zoom', $('zoom').checked); preview(); };
+// "Ver de cerca": Alt + wheel changes how close, dragging moves around, double click goes back.
+let closeness = 1;  // 1 is the usual close-up
+const quickHint = $('view-hint').textContent;
+const CLOSE_HINT = 'Calidad real, como se imprime. Con el mouse: Alt + rueda acerca o aleja, arrastra para moverte y doble clic vuelve al tamaño normal.';
 // The print-quality picture has twice the pixels: shown at half, it is as big as before and sharp on phones.
-$('preview').onload = () => {
+const usualWidth = image => image.src === previewUrl ? image.naturalWidth / 2 : image.naturalWidth;
+function sizeClose() {
   const image = $('preview');
-  image.style.width = $('zoom').checked && image.src === previewUrl ? image.naturalWidth / 2 + 'px' : '';
+  image.style.width = $('zoom').checked ? usualWidth(image) * closeness + 'px' : '';
+}
+$('preview').onload = sizeClose;
+$('zoom').onchange = () => {
+  closeness = 1;
+  $('stage').classList.toggle('zoom', $('zoom').checked);
+  $('view-hint').textContent = $('zoom').checked ? CLOSE_HINT : quickHint;
+  preview();
+};
+
+function lookCloser(wanted, x, y) {
+  const image = $('preview'), stage = $('stage');
+  if (!image.naturalWidth) return;
+  const width = usualWidth(image), height = width * image.naturalHeight / image.naturalWidth;
+  zoomAt(stage, image, x, y, () => {
+    closeness = clamp(wanted, smallest(width, height, stage.offsetWidth, stage.offsetHeight), PREVIEW_MAX);
+    sizeClose();
+  });
+}
+
+let wheeledWithAlt = false;
+$('stage').addEventListener('wheel', event => {
+  if (!event.altKey) return;
+  if (editing) editor.wheelZoom(wheelFactor(event), event.clientX, event.clientY);
+  else if ($('zoom').checked && !$('preview').hidden) lookCloser(closeness * wheelFactor(event), event.clientX, event.clientY);
+  else return;
+  event.preventDefault();
+  wheeledWithAlt = true;
+}, { passive: false });
+// On Windows, letting go of Alt would otherwise jump to the browser's menu.
+addEventListener('keyup', event => {
+  if (event.key === 'Alt' && wheeledWithAlt) { event.preventDefault(); wheeledWithAlt = false; }
+});
+
+// Dragging with the mouse moves around the picture (a finger already scrolls it).
+let held = null, moved = false, movedBefore = false;
+$('preview').addEventListener('pointerdown', event => {
+  if (!$('zoom').checked || event.pointerType !== 'mouse' || event.button !== 0) return;
+  event.preventDefault();
+  held = [event.clientX, event.clientY];
+  movedBefore = moved; moved = false;
+  $('preview').setPointerCapture(event.pointerId);
+});
+$('preview').addEventListener('pointermove', event => {
+  if (!held) return;
+  const dx = held[0] - event.clientX, dy = held[1] - event.clientY;
+  if (Math.abs(dx) + Math.abs(dy) > 3) moved = true;
+  $('stage').scrollBy(dx, dy);
+  held = [event.clientX, event.clientY];
+});
+for (const end of ['pointerup', 'pointercancel']) $('preview').addEventListener(end, () => { held = null; });
+// Two quick drags are not a double click.
+$('preview').ondblclick = event => {
+  if ($('zoom').checked && !moved && !movedBefore) lookCloser(1, event.clientX, event.clientY);
 };
 $('clean-rim').onchange = () => { preview(); drawSamples(); };
 $('on-shirt').onchange = $('shirt-size').onchange = () => drawMockup();

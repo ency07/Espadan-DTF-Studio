@@ -1,5 +1,6 @@
 // The cut-out editor: draws the art on a canvas and turns pointer input into flags (see cut.js).
 import { SEL, CUT, KEEP, wand, polygon, select, apply, deselect, brush, cutMask, History, background, holes } from './cut.js';
+import { clamp, zoomAt } from './zoom.js';
 
 const $ = id => document.getElementById(id);
 const HELP = {
@@ -141,8 +142,9 @@ export function createEditor() {
   $('cut-deselect').onclick = act(() => deselect(flags));
   $('cut-reset').onclick = act(() => flags.fill(0));
   $('cut-undo').onclick = () => { if (history.undo(flags)) { dirty = true; redraw(); } };
-  $('zoom-in').onclick = () => { zoom = Math.min(8, zoom * 1.5); fit(); };
-  $('zoom-out').onclick = () => { zoom = Math.max(1, zoom / 1.5); fit(); };
+  const closer = factor => { zoom = clamp(zoom * factor, 1, 8); fit(); };
+  $('zoom-in').onclick = () => closer(1.5);
+  $('zoom-out').onclick = () => closer(1 / 1.5);
   $('show-cut').onchange = redraw;
   addEventListener('resize', () => { if (!canvas.hidden) fit(); });
   choose('wand');
@@ -150,6 +152,8 @@ export function createEditor() {
   return {
     get loaded() { return Boolean(art); },
     markHoles,
+    /** Alt + wheel: closer or farther, without moving what is under the mouse. */
+    wheelZoom(factor, x, y) { zoomAt($('stage'), canvas, x, y, () => closer(factor)); },
     countHoles: () => holes(art, width, height, flags).count,
     /** pixels: {width, height, data} of the untouched art. */
     load(pixels) {

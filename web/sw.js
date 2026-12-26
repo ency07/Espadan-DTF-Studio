@@ -7,7 +7,7 @@ const SHELL = [
   './', 'index.html', 'style.css', 'manifest.webmanifest', 'manual.html',
   'manual/pantalla.webp', 'manual/fondo.webp', 'manual/recorte.webp', 'manual/estilos.webp', 'manual/bordes.webp',
   'manual/camiseta.webp', 'manual/revisa.webp', 'manual/hoja.webp', 'manual/celular.webp',
-  'app.js', 'board.js', 'cut.js', 'editor.js', 'history.js', 'names.js', 'presets.js', 'project.js', 'shirt.js', 'textures.js', 'worker.js',
+  'app.js', 'board.js', 'cut.js', 'editor.js', 'history.js', 'names.js', 'presets.js', 'project.js', 'shirt.js', 'textures.js', 'worker.js', 'zoom.js',
   'icon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png',
   'fonts/instrument-sans-400.woff2', 'fonts/instrument-sans-600.woff2', 'fonts/instrument-sans-700.woff2',
   'fonts/space-grotesk-600.woff2', 'fonts/space-grotesk-700.woff2', 'fonts/space-mono-400.woff2',
